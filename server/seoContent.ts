@@ -6,30 +6,34 @@
  * run JavaScript cope; most AI crawlers (GPTBot, ClaudeBot, PerplexityBot...) do
  * not run it, so they saw no plans, prices, FAQs or articles.
  *
- * Everything here is the same information the page shows once React has loaded.
- * It comes in two languages: Traditional Chinese (the default, at the plain address)
- * and English (at the same address with ?lang=en). React replaces the contents of
- * #root when it starts, so visitors see the normal app.
+ * Everything here is the same information the page shows once React has loaded,
+ * in the site's six languages: Traditional Chinese at the plain address, the others
+ * at the same address with ?lang=zh-CN, en, ja, ko or th. React replaces the contents
+ * of #root when it starts, so visitors see the normal app.
  *
  * This file only builds strings from data handed to it (no database, no network),
- * which keeps it easy to test. server/seoPage.ts fetches the data.
+ * which keeps it easy to test. server/seoPage.ts fetches the data. The wording for
+ * each language is in server/seoWords.ts.
  */
 import { ABOUT } from "../shared/aboutContent";
 import {
   DEST_MAP,
   DESTINATIONS,
   destinationFaqs,
+  destinationHighlights,
   type DestinationConfig,
 } from "../shared/destinations";
 import { homeFaqs, SITE } from "../shared/siteFacts";
 import { encodeProductSlug } from "../shared/productSlug";
+import { HREFLANG, SEO_LANGS, WORDS, type SeoLang } from "./seoWords";
+
+export { SEO_LANGS, type SeoLang } from "./seoWords";
 
 const BASE_URL = SITE.url;
-
-export type SeoLang = "zh-TW" | "en";
+const DEFAULT_LANG: SeoLang = "zh-TW";
 
 export function isSeoLang(v: unknown): v is SeoLang {
-  return v === "zh-TW" || v === "en";
+  return typeof v === "string" && (SEO_LANGS as readonly string[]).includes(v);
 }
 
 export interface SeoPage {
@@ -40,10 +44,10 @@ export interface SeoPage {
   jsonLd: object[];
   /** HTML placed inside <div id="root"> until React starts */
   bodyHtml: string;
-  /** Title, description and hidden heading for the English version (Chinese ones are set elsewhere) */
+  /** Title, description and hidden heading for versions other than the default (set elsewhere for it) */
   meta?: { title: string; description: string; h1: string };
-  /** False when the page has no version in the other language, so none is advertised */
-  hasAlternate: boolean;
+  /** Every language this page exists in, this one included */
+  langs: readonly SeoLang[];
 }
 
 export interface Pricing {
@@ -64,6 +68,10 @@ export interface PlanRow {
   /** Supplier's description, in English */
   description?: string | null;
   descriptionZhTW?: string | null;
+  descriptionZhCN?: string | null;
+  descriptionJa?: string | null;
+  descriptionKo?: string | null;
+  descriptionTh?: string | null;
   customDescription?: string | null;
 }
 
@@ -76,8 +84,8 @@ export interface ArticleRow {
   coverImage?: string | null;
   publishedAt?: Date | null;
   updatedAt?: Date | null;
-  /** Whether the article also exists in the other language */
-  hasAlternate?: boolean;
+  /** Languages the article has a title in; defaults to the one being written */
+  langs?: readonly SeoLang[];
 }
 
 /**
@@ -96,181 +104,6 @@ export const RAW_NAMES: Namer = {
   plan: () => null,
   country: c => c.name || c.id,
 };
-
-// ---------- wording in each language ----------
-
-const T = {
-  "zh-TW": {
-    inLanguage: "zh-HK",
-    unlimited: "無限數據",
-    days: (n: number) => `${n} 天`,
-    sep: "，",
-    listSep: "、",
-    colon: "：",
-    faq: "常見問題",
-    home: "首頁",
-    plans: "eSIM 方案",
-    blog: "旅遊資訊",
-    install: "安裝教學",
-    navHome: "SIM uncle 主頁",
-    navPlans: "所有 eSIM 方案",
-    navTrack: "查詢訂單",
-    navAbout: "關於我們",
-    navPrivacy: "私隱政策",
-    support: `客戶服務 WhatsApp：`,
-    supportLangs: "（廣東話、普通話、英文）",
-    email: "電郵：",
-    otherLang: "English",
-    orgDescription:
-      "SIM uncle 提供全球 200+ 國家 eSIM 數據方案，無需換 SIM 卡，掃碼即用，港幣結算。",
-    siteDescription: "全球 eSIM 即買即用，覆蓋 200+ 國家地區，無需換 SIM 卡。",
-    homeHeading: "SIM uncle：全球 eSIM 即買即用",
-    homeIntro: `SIM uncle（simuncle.com）是香港的旅遊 eSIM 網上商店，由 ${SITE.legalName} 營運，${SITE.foundingDate} 年成立，提供覆蓋 200+ 個國家及地區的 eSIM 數據方案。無需換 SIM 卡，掃描 QR Code 即可上網。`,
-    homeFacts: [
-      "付款後 QR Code 即時以電郵送達，無需等候寄件",
-      "所有方案以港幣（HKD）結算",
-      "支援 Visa、Mastercard、Apple Pay 及 Google Pay，付款由 Stripe 處理",
-      "支援 4G/5G 網絡，設有單一國家、地區多國及全球方案",
-      `客戶服務：WhatsApp ${SITE.whatsappDisplay}（廣東話、普通話、英文）或電郵 ${SITE.email}`,
-    ],
-    popular: "熱門目的地 eSIM",
-    browseAll: "瀏覽所有 eSIM 方案",
-    from: (n: number) => `由 HK$${n} 起`,
-    fromSentence: (n: number) => `由 HK$${n} 起。`,
-    catalogue: "eSIM 方案目錄",
-    catalogueIntro:
-      "瀏覽 SIM uncle 全球 eSIM 數據方案，涵蓋亞洲、歐洲、美洲、中東等 200+ 國家地區。可按地區、數據量、有效期篩選，即時購買即時啟用，港幣結算。",
-    byDestination: "按目的地選擇",
-    plansAndPrices: (dest: string) => `${dest} eSIM 方案及價錢（港幣）`,
-    multiCountry: "（多國方案）",
-    destEsim: (dest: string) => `${dest} eSIM`,
-    data: (v: string) => `數據量：${v}`,
-    validity: (n: number) => `有效期：${n} 天`,
-    coverage: (v: string) => `覆蓋國家及地區：${v}`,
-    andMore: (n: number) => ` 等 ${n} 個國家及地區`,
-    price: (n: number) => `價錢：HK$${n}（港幣）`,
-    delivery:
-      "交付方式：付款後 QR Code 即時以電郵送達，掃碼啟用，無需換 SIM 卡",
-    summaryData: (v: string) => `數據 ${v}`,
-    summaryValidity: (n: number) => `有效期 ${n} 天`,
-    summaryCoverage: (v: string) => `覆蓋 ${v}`,
-    summaryFallback: "SIM uncle eSIM 數據方案",
-    planFallback: "eSIM 方案",
-    blogHeading: "旅遊 eSIM 資訊",
-    blogIntro:
-      "SIM uncle 旅遊資訊中心：eSIM 使用教學、各國網絡攻略及旅遊貼士。",
-    author: "作者：SIM uncle",
-    published: "發佈：",
-    updated: "更新：",
-    related: "相關 eSIM 方案",
-    relatedLink: (dest: string) => `${dest} eSIM 方案及價錢`,
-    installHeading: "如何安裝 eSIM（iPhone 及 Android）",
-    installName: "如何安裝 eSIM",
-    installSteps: [
-      {
-        name: "購買方案",
-        text: "在 simuncle.com 選擇目的地及方案並完成付款。",
-      },
-      { name: "收取 QR Code", text: "付款後，包含 QR Code 的電郵會即時送達。" },
-      { name: "新增 eSIM", text: "前往手機設定 > 流動數據 > 新增 eSIM。" },
-      {
-        name: "掃描 QR Code",
-        text: "掃描電郵內的 QR Code，按指示完成設定即可啟用。",
-      },
-    ],
-    installDevices:
-      "大多數現代智能手機支援 eSIM，包括 iPhone XS 及以後型號、Samsung Galaxy S20 及以後、Google Pixel 3 及以後。",
-  },
-  en: {
-    inLanguage: "en",
-    unlimited: "Unlimited data",
-    days: (n: number) => (n === 1 ? "1 day" : `${n} days`),
-    sep: ", ",
-    listSep: ", ",
-    colon: ": ",
-    faq: "Frequently asked questions",
-    home: "Home",
-    plans: "eSIM plans",
-    blog: "Travel tips",
-    install: "How to install",
-    navHome: "SIM uncle home",
-    navPlans: "All eSIM plans",
-    navTrack: "Track an order",
-    navAbout: "About us",
-    navPrivacy: "Privacy policy",
-    support: "Customer service on WhatsApp: ",
-    supportLangs: " (Cantonese, Mandarin, English)",
-    email: "Email: ",
-    otherLang: "繁體中文",
-    orgDescription:
-      "SIM uncle sells eSIM data plans for 200+ countries and regions. No SIM swap, QR code activation, priced in Hong Kong dollars.",
-    siteDescription:
-      "Travel eSIMs for 200+ countries and regions, delivered instantly by QR code.",
-    homeHeading: "SIM uncle: travel eSIMs, ready instantly",
-    homeIntro: `SIM uncle (simuncle.com) is a Hong Kong online shop for travel eSIMs, run by ${SITE.legalName} and founded in ${SITE.foundingDate}. It sells eSIM data plans for 200+ countries and regions. No SIM card swap is needed: scan a QR code and you are online.`,
-    homeFacts: [
-      "The QR code is emailed straight after payment, with nothing to wait for in the post",
-      "All plans are priced in Hong Kong dollars (HKD)",
-      "Visa, Mastercard, Apple Pay and Google Pay are accepted; payments are processed by Stripe",
-      "4G/5G networks, with single-country, regional and global plans",
-      `Customer service: WhatsApp ${SITE.whatsappDisplay} (Cantonese, Mandarin, English) or email ${SITE.email}`,
-    ],
-    popular: "Popular destinations",
-    browseAll: "Browse all eSIM plans",
-    from: (n: number) => `from HK$${n}`,
-    fromSentence: (n: number) => `From HK$${n}.`,
-    catalogue: "eSIM plan catalogue",
-    catalogueIntro:
-      "Browse SIM uncle's eSIM data plans for 200+ countries and regions across Asia, Europe, the Americas and the Middle East. Filter by region, data size and validity. Buy and activate instantly, priced in Hong Kong dollars.",
-    byDestination: "Choose by destination",
-    plansAndPrices: (dest: string) => `${dest} eSIM plans and prices (HKD)`,
-    multiCountry: " (multi-country plan)",
-    destEsim: (dest: string) => `${dest} eSIM`,
-    data: (v: string) => `Data: ${v}`,
-    validity: (n: number) => `Validity: ${n === 1 ? "1 day" : `${n} days`}`,
-    coverage: (v: string) => `Countries and regions covered: ${v}`,
-    andMore: (n: number) => ` and more (${n} countries and regions in all)`,
-    price: (n: number) => `Price: HK$${n} (Hong Kong dollars)`,
-    delivery:
-      "Delivery: the QR code is emailed straight after payment; scan it to activate, with no SIM card swap",
-    summaryData: (v: string) => `${v} data`,
-    summaryValidity: (n: number) =>
-      `valid for ${n === 1 ? "1 day" : `${n} days`}`,
-    summaryCoverage: (v: string) => `covers ${v}`,
-    summaryFallback: "SIM uncle eSIM data plan",
-    planFallback: "eSIM plan",
-    blogHeading: "Travel eSIM tips",
-    blogIntro:
-      "SIM uncle's travel tips: eSIM guides, network advice by country and travel know-how.",
-    author: "By SIM uncle",
-    published: "Published: ",
-    updated: "Updated: ",
-    related: "Related eSIM plans",
-    relatedLink: (dest: string) => `${dest} eSIM plans and prices`,
-    installHeading: "How to install an eSIM (iPhone and Android)",
-    installName: "How to install an eSIM",
-    installSteps: [
-      {
-        name: "Buy a plan",
-        text: "Choose a destination and plan on simuncle.com and pay.",
-      },
-      {
-        name: "Get the QR code",
-        text: "An email with the QR code arrives straight after payment.",
-      },
-      {
-        name: "Add an eSIM",
-        text: "On your phone, go to Settings > Mobile Data > Add eSIM.",
-      },
-      {
-        name: "Scan the QR code",
-        text: "Scan the QR code from the email and follow the steps to activate.",
-      },
-    ],
-    installDevices:
-      "Most modern smartphones support eSIM, including iPhone XS and later, Samsung Galaxy S20 and later, and Google Pixel 3 and later.",
-  },
-} as const;
 
 // ---------- small helpers ----------
 
@@ -301,12 +134,12 @@ export function toHkd(usdPrice: string | number, pricing: Pricing): number {
 }
 
 /** "5GB", "500MB", "無限數據" / "Unlimited data", or "" when the amount is not known. */
-export function planData(p: PlanRow, lang: SeoLang = "zh-TW"): string {
+export function planData(p: PlanRow, lang: SeoLang = DEFAULT_LANG): string {
   const raw =
     p.dataAmount == null || p.dataAmount === ""
       ? NaN
       : parseFloat(String(p.dataAmount));
-  if (Number.isFinite(raw) && raw < 0) return T[lang].unlimited;
+  if (Number.isFinite(raw) && raw < 0) return WORDS[lang].unlimited;
   if (Number.isFinite(raw) && raw > 0) {
     const unit = p.dataUnit || "GB";
     // Suppliers store 500MB as 0.488GB; show it the way the plan is sold.
@@ -314,7 +147,7 @@ export function planData(p: PlanRow, lang: SeoLang = "zh-TW"): string {
       return `${Math.round((raw * 1024) / 10) * 10}MB`;
     return `${raw}${unit}`;
   }
-  if (/unlimited/i.test(p.name)) return T[lang].unlimited;
+  if (/unlimited/i.test(p.name)) return WORDS[lang].unlimited;
   const m = /(\d+(?:\.\d+)?)\s*(GB|MB|TB)\b/i.exec(p.name);
   return m ? `${m[1]}${m[2].toUpperCase()}` : "";
 }
@@ -323,13 +156,13 @@ export function planData(p: PlanRow, lang: SeoLang = "zh-TW"): string {
 export function planName(
   p: PlanRow,
   namer: Namer = RAW_NAMES,
-  lang: SeoLang = "zh-TW"
+  lang: SeoLang = DEFAULT_LANG
 ): string {
   return (
     p.customName ||
     namer.plan(p) ||
     p.name ||
-    T[lang].planFallback
+    WORDS[lang].planFallback
   ).trim();
 }
 
@@ -357,12 +190,14 @@ function planCountries(p: PlanRow, namer: Namer): string[] {
 
 /** A link within the site that keeps the reader in the same language. */
 function href(path: string, lang: SeoLang): string {
-  return lang === "en" ? `${path}?lang=en` : path;
+  return lang === DEFAULT_LANG ? path : `${path}?lang=${lang}`;
 }
 
 function absUrl(path: string, lang: SeoLang): string {
   const p = path === "/" ? "" : path;
-  return lang === "en" ? `${BASE_URL}${p || "/"}?lang=en` : `${BASE_URL}${p}`;
+  return lang === DEFAULT_LANG
+    ? `${BASE_URL}${p}`
+    : `${BASE_URL}${p || "/"}?lang=${lang}`;
 }
 
 function planPath(p: PlanRow): string {
@@ -376,23 +211,40 @@ function iso(d: Date | null | undefined): string | undefined {
 }
 
 /**
- * Destination name without the marketing tail:
- * "日本 eSIM 推薦 2026" -> "日本"; "Best eSIM for Japan 2026" -> "Japan"; "Best Asia eSIM 2026" -> "Asia".
+ * Destination name without the marketing tail, from the page title in that language:
+ * "日本 eSIM 推薦 2026" -> "日本"; "Best eSIM for Japan 2026" -> "Japan"; "Best Asia eSIM 2026" -> "Asia";
+ * "日本eSIM おすすめ 2026" -> "日本"; "eSIM ญี่ปุ่น แนะนำ 2026" -> "ญี่ปุ่น".
  */
 export function destShortName(
   d: DestinationConfig,
-  lang: SeoLang = "zh-TW"
+  lang: SeoLang = DEFAULT_LANG
 ): string {
+  const full = d.names[lang] ?? d.names.en ?? d.slug;
   if (lang === "en") {
-    const en = d.names.en ?? d.slug;
     const m =
-      /^Best eSIM for (.+?)(?:\s+\d{4})?$/i.exec(en) ??
-      /^Best (.+?) eSIM/i.exec(en);
-    return (m ? m[1] : en).trim();
+      /^Best eSIM for (.+?)(?:\s+\d{4})?$/i.exec(full) ??
+      /^Best (.+?) eSIM/i.exec(full);
+    return (m ? m[1] : full).trim();
   }
-  return (d.names["zh-TW"] ?? d.names.en ?? d.slug)
-    .replace(/\s*eSIM.*$/i, "")
-    .trim();
+  if (lang === "th") {
+    const m = /^eSIM\s+(.+?)\s+แนะนำ/.exec(full);
+    return (m ? m[1] : full).trim();
+  }
+  return full.replace(/\s*eSIM.*$/i, "").trim();
+}
+
+/** The plan's description in the page's language, where the shop has one. */
+function planDescription(p: PlanRow, lang: SeoLang): string {
+  const own: Record<SeoLang, string | null | undefined> = {
+    // The admin's own text and the supplier's fallback are only used on the default page.
+    "zh-TW": p.customDescription || p.descriptionZhTW || p.description,
+    "zh-CN": p.descriptionZhCN,
+    en: p.description,
+    ja: p.descriptionJa,
+    ko: p.descriptionKo,
+    th: p.descriptionTh,
+  };
+  return stripTags(own[lang] || "").slice(0, 1200);
 }
 
 const WRAP_STYLE =
@@ -401,10 +253,9 @@ const WRAP_STYLE =
 function footerHtml(
   lang: SeoLang,
   path: string,
-  hasAlternate: boolean
+  langs: readonly SeoLang[]
 ): string {
-  const t = T[lang];
-  const other: SeoLang = lang === "en" ? "zh-TW" : "en";
+  const t = WORDS[lang];
   const links = [
     `<a href="${href("/", lang)}">${t.navHome}</a>`,
     `<a href="${href("/products", lang)}">${t.navPlans}</a>`,
@@ -413,19 +264,24 @@ function footerHtml(
     `<a href="/track-order">${t.navTrack}</a>`,
     `<a href="${href("/about", lang)}">${t.navAbout}</a>`,
     `<a href="/privacy">${t.navPrivacy}</a>`,
-    hasAlternate
-      ? `<a href="${esc(href(path, other))}" hreflang="${other}">${t.otherLang}</a>`
-      : "",
-  ].filter(Boolean);
+  ];
+  // The same page in its other languages, each named in that language.
+  const others = langs
+    .filter(l => l !== lang)
+    .map(
+      l =>
+        `<a href="${esc(href(path, l))}" hreflang="${l}">${WORDS[l].languageName}</a>`
+    );
   return (
     `<nav><p>${links.join(" · ")}</p>` +
+    (others.length > 0 ? `<p>${others.join(" · ")}</p>` : "") +
     `<p>${t.support}<a href="${SITE.whatsappUrl}">${SITE.whatsappDisplay}</a>${t.supportLangs} · ${t.email}<a href="mailto:${SITE.email}">${SITE.email}</a></p></nav>`
   );
 }
 
 function faqHtml(faqs: { q: string; a: string }[], lang: SeoLang): string {
   if (faqs.length === 0) return "";
-  return `<h2>${T[lang].faq}</h2>${faqs.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}`;
+  return `<h2>${WORDS[lang].faq}</h2>${faqs.map(f => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}`;
 }
 
 function faqJsonLd(faqs: { q: string; a: string }[]): object | null {
@@ -457,7 +313,7 @@ function breadcrumb(
   };
 }
 
-export function organizationJsonLd(lang: SeoLang = "zh-TW"): object {
+export function organizationJsonLd(lang: SeoLang = DEFAULT_LANG): object {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -468,7 +324,7 @@ export function organizationJsonLd(lang: SeoLang = "zh-TW"): object {
     email: SITE.email,
     url: BASE_URL,
     logo: SITE.logo,
-    description: T[lang].orgDescription,
+    description: WORDS[lang].orgDescription,
     foundingDate: SITE.foundingDate,
     areaServed: "Worldwide",
     address: {
@@ -498,7 +354,7 @@ function planLine(
   const price = toHkd(p.price, pricing);
   const bits = [
     data,
-    days > 0 ? T[lang].days(days) : "",
+    days > 0 ? WORDS[lang].days(days) : "",
     price > 0 ? `HK$${price}` : "",
   ]
     .filter(Boolean)
@@ -542,30 +398,30 @@ function truncate(s: string, max: number): string {
   return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
 }
 
-/** Assemble a page; the English version also gets its own title, description and heading. */
+/** Assemble a page; versions other than the default also get their own title, description and heading. */
 function page(
   lang: SeoLang,
   path: string,
   inner: string,
   jsonLd: object[],
-  en: { title: string; description: string; h1: string },
-  hasAlternate = true
+  meta: { title: string; description: string; h1: string },
+  langs: readonly SeoLang[] = SEO_LANGS
 ): SeoPage {
   return {
     lang,
     path,
     jsonLd,
-    bodyHtml: `<div id="seo-content" lang="${lang === "en" ? "en" : "zh-HK"}" style="${WRAP_STYLE}">${inner}${footerHtml(lang, path, hasAlternate)}</div>`,
-    hasAlternate,
-    ...(lang === "en"
-      ? {
+    bodyHtml: `<div id="seo-content" lang="${HREFLANG[lang]}" style="${WRAP_STYLE}">${inner}${footerHtml(lang, path, langs)}</div>`,
+    langs,
+    ...(lang === DEFAULT_LANG
+      ? {}
+      : {
           meta: {
-            title: truncate(en.title, 65),
-            description: truncate(en.description, 158),
-            h1: en.h1,
+            title: truncate(meta.title, 65),
+            description: truncate(meta.description, 158),
+            h1: meta.h1,
           },
-        }
-      : {}),
+        }),
   };
 }
 
@@ -574,9 +430,9 @@ function page(
 /** @param fromPrices cheapest plan per destination slug in HKD, where known */
 export function buildHome(
   fromPrices: Record<string, number> = {},
-  lang: SeoLang = "zh-TW"
+  lang: SeoLang = DEFAULT_LANG
 ): SeoPage {
-  const t = T[lang];
+  const t = WORDS[lang];
   const faqs = homeFaqs(lang);
   const destLinks = DESTINATIONS.map(d => {
     const from = fromPrices[d.slug];
@@ -613,15 +469,14 @@ export function buildHome(
   const faq = faqJsonLd(faqs);
   if (faq) jsonLd.push(faq);
   return page(lang, "/", inner, jsonLd, {
-    title: "SIM uncle - Travel eSIM for 200+ Countries | HKD Pricing",
-    description:
-      "Buy travel eSIMs for 200+ countries and regions. No SIM swap: scan a QR code and connect. 4G/5G, priced in HKD, QR code emailed instantly.",
-    h1: "Global eSIM, Ready Instantly",
+    title: t.homeTitle,
+    description: t.homeDescription,
+    h1: t.homeHeading,
   });
 }
 
-export function buildProductsIndex(lang: SeoLang = "zh-TW"): SeoPage {
-  const t = T[lang];
+export function buildProductsIndex(lang: SeoLang = DEFAULT_LANG): SeoPage {
+  const t = WORDS[lang];
   const destLinks = DESTINATIONS.map(
     d =>
       `<li><a href="${href(`/esim/${d.slug}`, lang)}">${esc(t.destEsim(destShortName(d, lang)))}</a>${t.colon}${esc(d.descriptions[lang] ?? d.descriptions.en ?? "")}</li>`
@@ -641,9 +496,9 @@ export function buildProductsIndex(lang: SeoLang = "zh-TW"): SeoPage {
       ),
     ],
     {
-      title: "eSIM Plans for 200+ Countries | SIM uncle",
+      title: `${t.catalogue} | SIM uncle`,
       description: t.catalogueIntro,
-      h1: "eSIM Plans for 200+ Countries",
+      h1: t.catalogue,
     }
   );
 }
@@ -653,14 +508,14 @@ export function buildDestination(
   plans: PlanRow[],
   pricing: Pricing,
   namer: Namer = RAW_NAMES,
-  lang: SeoLang = "zh-TW"
+  lang: SeoLang = DEFAULT_LANG
 ): SeoPage | null {
   const d = DEST_MAP[slug];
   if (!d) return null;
-  const t = T[lang];
+  const t = WORDS[lang];
   const title = d.names[lang] ?? d.names.en ?? slug;
   const description = d.descriptions[lang] ?? d.descriptions.en ?? "";
-  const highlights = d.highlights[lang] ?? d.highlights.en ?? [];
+  const highlights = destinationHighlights(d, lang);
   const faqs = destinationFaqs(d, lang);
   const shown = plans.slice(0, 9);
   const path = `/esim/${slug}`;
@@ -745,9 +600,9 @@ export function buildProduct(
   p: PlanRow,
   pricing: Pricing,
   namer: Namer = RAW_NAMES,
-  lang: SeoLang = "zh-TW"
+  lang: SeoLang = DEFAULT_LANG
 ): SeoPage {
-  const t = T[lang];
+  const t = WORDS[lang];
   const name = planName(p, namer, lang);
   const data = planData(p, lang);
   const days = Number(p.validityDays ?? 0);
@@ -758,12 +613,7 @@ export function buildProduct(
       ? countries.slice(0, 12).join(t.listSep) +
         (countries.length > 12 ? t.andMore(countries.length) : "")
       : "";
-  // The supplier's text is English; the Chinese page prefers the admin's or translated text.
-  const longSource =
-    lang === "en"
-      ? p.description
-      : p.customDescription || p.descriptionZhTW || p.description;
-  const longText = stripTags(longSource || "").slice(0, 1200);
+  const longText = planDescription(p, lang);
   const summary =
     [
       data ? t.summaryData(data) : "",
@@ -799,7 +649,7 @@ export function buildProduct(
     ],
     {
       title: `${name} | SIM uncle eSIM`,
-      description: `${name}: ${summary}. Priced in HKD, QR code emailed instantly, no SIM swap.`,
+      description: t.productDescription(name, summary),
       h1: name,
     }
   );
@@ -807,9 +657,9 @@ export function buildProduct(
 
 export function buildBlogIndex(
   articles: ArticleRow[],
-  lang: SeoLang = "zh-TW"
+  lang: SeoLang = DEFAULT_LANG
 ): SeoPage {
-  const t = T[lang];
+  const t = WORDS[lang];
   const items = articles
     .filter(a => a.title)
     .map(
@@ -832,9 +682,9 @@ export function buildBlogIndex(
       ),
     ],
     {
-      title: "Travel Tips & eSIM Guides | SIM uncle",
+      title: `${t.blogHeading} | SIM uncle`,
       description: t.blogIntro,
-      h1: "Travel Tips & eSIM Guides",
+      h1: t.blogHeading,
     }
   );
 }
@@ -859,10 +709,10 @@ function relatedDestinations(
 
 export function buildArticle(
   a: ArticleRow,
-  lang: SeoLang = "zh-TW"
+  lang: SeoLang = DEFAULT_LANG
 ): SeoPage | null {
   if (!a.title) return null;
-  const t = T[lang];
+  const t = WORDS[lang];
   const path = `/blog/${a.slug}`;
   const published = iso(a.publishedAt);
   const modified = iso(a.updatedAt) ?? published;
@@ -876,6 +726,8 @@ export function buildArticle(
     (modified && modified !== published
       ? ` · ${t.updated}<time datetime="${modified}">${modified.slice(0, 10)}</time>`
       : "");
+  // Only the languages the article was written or translated in are advertised.
+  const langs = a.langs && a.langs.includes(lang) ? a.langs : [lang];
   return page(
     lang,
     path,
@@ -915,12 +767,12 @@ export function buildArticle(
       description: excerpt || t.blogIntro,
       h1: a.title,
     },
-    a.hasAlternate ?? false
+    langs
   );
 }
 
-export function buildAbout(lang: SeoLang = "zh-TW"): SeoPage {
-  const t = T[lang];
+export function buildAbout(lang: SeoLang = DEFAULT_LANG): SeoPage {
+  const t = WORDS[lang];
   const c = ABOUT[lang];
   return page(
     lang,
@@ -951,15 +803,15 @@ export function buildAbout(lang: SeoLang = "zh-TW"): SeoPage {
       },
     ],
     {
-      title: "About SIM uncle | Hong Kong Travel eSIM Shop",
+      title: `${c.title} | ${t.aboutTitleTail}`,
       description: c.intro,
       h1: c.title,
     }
   );
 }
 
-export function buildHowToInstall(lang: SeoLang = "zh-TW"): SeoPage {
-  const t = T[lang];
+export function buildHowToInstall(lang: SeoLang = DEFAULT_LANG): SeoPage {
+  const t = WORDS[lang];
   return page(
     lang,
     "/how-to-install",
@@ -988,10 +840,9 @@ export function buildHowToInstall(lang: SeoLang = "zh-TW"): SeoPage {
       },
     ],
     {
-      title: "How to Install an eSIM | iPhone & Android | SIM uncle",
-      description:
-        "Step-by-step guide to installing an eSIM on iPhone and Android: buy a plan, get the QR code by email, add an eSIM in settings and scan.",
-      h1: "How to Install Your eSIM",
+      title: `${t.installHeading} | SIM uncle`,
+      description: t.installDescription,
+      h1: t.installName,
     }
   );
 }
@@ -1012,16 +863,22 @@ export function pageUrl(path: string, lang: SeoLang): string {
  * Put a page's structured data in <head> and its text inside #root.
  * The scripts carry data-ssr-jsonld so the app can remove them once it adds its own
  * (client/src/components/SEO.tsx); otherwise search engines would see each one twice.
- * Pages that exist in both languages also tell search engines where the other one is.
+ * A page that exists in several languages also tells search engines where each one is.
  */
 export function injectSeoPage(html: string, seoPage: SeoPage): string {
   let out = html;
   const head: string[] = [];
-  if (seoPage.hasAlternate) {
+  if (seoPage.langs.length > 1) {
+    for (const l of seoPage.langs) {
+      head.push(
+        `    <link rel="alternate" hreflang="${HREFLANG[l]}" href="${esc(pageUrl(seoPage.path, l))}" />`
+      );
+    }
+    const fallback = seoPage.langs.includes(DEFAULT_LANG)
+      ? DEFAULT_LANG
+      : seoPage.langs[0];
     head.push(
-      `    <link rel="alternate" hreflang="zh-Hant" href="${esc(pageUrl(seoPage.path, "zh-TW"))}" />`,
-      `    <link rel="alternate" hreflang="en" href="${esc(pageUrl(seoPage.path, "en"))}" />`,
-      `    <link rel="alternate" hreflang="x-default" href="${esc(pageUrl(seoPage.path, "zh-TW"))}" />`
+      `    <link rel="alternate" hreflang="x-default" href="${esc(pageUrl(seoPage.path, fallback))}" />`
     );
   }
   for (const o of seoPage.jsonLd) {
@@ -1033,8 +890,11 @@ export function injectSeoPage(html: string, seoPage: SeoPage): string {
     // Function replacers: the text holds "$" (HK$28), which a string replacement would misread.
     out = out.replace("</head>", () => `${head.join("\n")}\n  </head>`);
   }
-  if (seoPage.lang === "en") {
-    out = out.replace(/<html lang="[^"]*"/, () => `<html lang="en"`);
+  if (seoPage.lang !== DEFAULT_LANG) {
+    out = out.replace(
+      /<html lang="[^"]*"/,
+      () => `<html lang="${seoPage.lang}"`
+    );
   }
   if (seoPage.bodyHtml) {
     out = out.replace(

@@ -408,11 +408,12 @@ export const DESTINATIONS: DestinationConfig[] = [
 export const DEST_MAP: Record<string, DestinationConfig> = Object.fromEntries(DESTINATIONS.map((d) => [d.slug, d]));
 
 /**
- * Questions that apply to every destination, shown after the destination's own.
- * Traditional Chinese and English only, like the per-destination questions above;
- * other languages get the English ones.
+ * Questions that apply to every destination, shown after the destination's own,
+ * in the six site languages.
  */
-const COMMON_FAQS: Record<"zh-TW" | "en", { q: string; a: string }[]> = {
+type SiteLang = "zh-TW" | "zh-CN" | "en" | "ja" | "ko" | "th";
+
+const COMMON_FAQS: Record<SiteLang, { q: string; a: string }[]> = {
   "zh-TW": [
     {
       q: "旅行期間一般要用幾多數據？",
@@ -425,6 +426,20 @@ const COMMON_FAQS: Record<"zh-TW" | "en", { q: string; a: string }[]> = {
     {
       q: "幾時購買和安裝最好？",
       a: "建議出發前購買，並在有穩定 Wi-Fi 時先安裝 eSIM。付款後 QR Code 會即時以電郵送達。各方案的有效期計算方式請參閱方案說明。",
+    },
+  ],
+  "zh-CN": [
+    {
+      q: "旅行期间一般要用多少流量？",
+      a: "只用地图、消息及社交平台的话，一般每天约 500MB 至 1GB 已足够。经常看视频、视频通话或开热点分享给其他设备，建议选择每天 2GB 以上或无限流量套餐。",
+    },
+    {
+      q: "按天计和按总量计的套餐有什么区别？",
+      a: "按天套餐每天有固定的高速流量，用完后当天会降速或暂停（视套餐而定），第二天重新计算。总量套餐在有效期内可自由使用全部流量，用完即止。行程每天用量平均可选按天套餐，用量不固定则总量套餐更灵活。",
+    },
+    {
+      q: "什么时候购买和安装最好？",
+      a: "建议出发前购买，并在有稳定 Wi-Fi 时先安装 eSIM。付款后二维码会即时通过电子邮件送达。各套餐的有效期计算方式请参阅套餐说明。",
     },
   ],
   en: [
@@ -441,12 +456,76 @@ const COMMON_FAQS: Record<"zh-TW" | "en", { q: string; a: string }[]> = {
       a: "Buy before you leave and install the eSIM while you have reliable Wi-Fi. The QR code is emailed straight after payment. See each plan's details for how its validity period is counted.",
     },
   ],
+  ja: [
+    {
+      q: "旅行中はどのくらいのデータ量が必要ですか？",
+      a: "地図、メッセージ、SNSが中心であれば、通常は1日あたり500MB〜1GBほどで足ります。動画視聴やビデオ通話が多い場合、またはテザリングでほかの端末と共有する場合は、1日2GB以上か無制限プランをおすすめします。",
+    },
+    {
+      q: "1日ごとのプランと総量プランの違いは何ですか？",
+      a: "1日ごとのプランは毎日決まった量の高速データが使え、使い切るとその日は低速になるか通信が止まり（プランによります）、翌日にリセットされます。総量プランは有効期間内であれば全データ量を自由に使えます。毎日同じくらい使うなら1日ごとのプラン、使用量にばらつきがあるなら総量プランが便利です。",
+    },
+    {
+      q: "いつ購入してインストールするのがよいですか？",
+      a: "出発前に購入し、安定したWi-Fiがあるうちにインストールしておくことをおすすめします。お支払い後、QRコードがすぐにメールで届きます。有効期間の数え方は各プランの説明をご確認ください。",
+    },
+  ],
+  ko: [
+    {
+      q: "여행 중 데이터는 얼마나 필요한가요?",
+      a: "지도, 메신저, SNS 위주라면 보통 하루 500MB~1GB 정도면 충분합니다. 동영상 시청이나 영상 통화가 많거나 핫스팟으로 다른 기기와 함께 쓴다면 하루 2GB 이상 또는 무제한 요금제를 권장합니다.",
+    },
+    {
+      q: "일일 요금제와 총량 요금제는 무엇이 다른가요?",
+      a: "일일 요금제는 매일 정해진 고속 데이터를 제공하며, 다 쓰면 그날은 속도가 느려지거나 데이터가 중단되고(요금제에 따라 다름) 다음 날 다시 채워집니다. 총량 요금제는 유효기간 안에 전체 데이터를 자유롭게 쓸 수 있습니다. 매일 비슷하게 쓴다면 일일 요금제, 사용량이 들쭉날쭉하다면 총량 요금제가 더 유연합니다.",
+    },
+    {
+      q: "언제 구매하고 설치하는 것이 좋나요?",
+      a: "출발 전에 구매하고, Wi-Fi가 안정적일 때 미리 eSIM을 설치해 두는 것이 좋습니다. 결제 후 QR 코드가 바로 이메일로 전송됩니다. 유효기간 계산 방식은 각 요금제 설명을 확인하세요.",
+    },
+  ],
+  th: [
+    {
+      q: "ระหว่างเดินทางต้องใช้ข้อมูลประมาณเท่าไร?",
+      a: "หากใช้แผนที่ แชต และโซเชียลมีเดียเป็นหลัก โดยทั่วไปวันละประมาณ 500MB ถึง 1GB ก็เพียงพอ หากดูวิดีโอ วิดีโอคอลบ่อย หรือแชร์ฮอตสปอตให้อุปกรณ์อื่น แนะนำแพ็กเกจวันละ 2GB ขึ้นไปหรือแบบไม่จำกัด",
+    },
+    {
+      q: "แพ็กเกจรายวันกับแพ็กเกจแบบปริมาณรวมต่างกันอย่างไร?",
+      a: "แพ็กเกจรายวันให้ข้อมูลความเร็วสูงจำนวนคงที่ในแต่ละวัน เมื่อใช้หมด ความเร็วจะลดลงหรือหยุดใช้งานในวันนั้น (ขึ้นอยู่กับแพ็กเกจ) และเริ่มนับใหม่ในวันถัดไป ส่วนแพ็กเกจแบบปริมาณรวมใช้ข้อมูลทั้งหมดได้อย่างอิสระภายในระยะเวลาใช้งาน หากใช้ใกล้เคียงกันทุกวันเลือกแบบรายวัน หากใช้ไม่แน่นอนแบบปริมาณรวมจะยืดหยุ่นกว่า",
+    },
+    {
+      q: "ควรซื้อและติดตั้งเมื่อไร?",
+      a: "แนะนำให้ซื้อก่อนออกเดินทาง และติดตั้ง eSIM ขณะที่มี Wi-Fi ที่เสถียร หลังชำระเงิน QR Code จะส่งถึงอีเมลทันที วิธีนับระยะเวลาใช้งานของแต่ละแพ็กเกจดูได้ในรายละเอียดแพ็กเกจ",
+    },
+  ],
 };
 
-/** A destination's questions in one language, followed by the questions common to all destinations. */
+function isSiteLang(lang: string): lang is SiteLang {
+  return lang in COMMON_FAQS;
+}
+
+/**
+ * A destination's questions in one language, followed by the questions common to all
+ * destinations. Where a destination has no questions of its own in that language, only the
+ * common ones are given, so a page is never part one language and part another.
+ */
 export function destinationFaqs(config: DestinationConfig, lang: string): { q: string; a: string }[] {
-  const own = config.faqs[lang] ?? config.faqs["en"] ?? [];
-  // Match the language the destination's own questions ended up in.
-  const common = lang === "zh-TW" && config.faqs["zh-TW"] ? COMMON_FAQS["zh-TW"] : COMMON_FAQS.en;
-  return [...own, ...common];
+  if (!isSiteLang(lang)) return [...(config.faqs["en"] ?? []), ...COMMON_FAQS.en];
+  return [...(config.faqs[lang] ?? []), ...COMMON_FAQS[lang]];
+}
+
+/** Selling points every destination shares, for destinations with none written in a language. */
+const GENERIC_HIGHLIGHTS: Record<SiteLang, string[]> = {
+  "zh-TW": ["即時激活，掃碼即用", "無需換 SIM 卡", "港幣結算"],
+  "zh-CN": ["即时激活，扫码即用", "无需更换 SIM 卡", "港币结算"],
+  en: ["Instant QR activation", "No SIM swap", "HKD pricing"],
+  ja: ["QRコードで即時開通", "SIM交換不要", "香港ドル建て"],
+  ko: ["QR코드로 즉시 개통", "SIM 교체 불필요", "홍콩 달러 결제"],
+  th: ["เปิดใช้งานทันทีผ่าน QR Code", "ไม่ต้องเปลี่ยนซิม", "คิดราคาเป็น HKD"],
+};
+
+/** A destination's selling points in one language; the shared ones where it has none of its own. */
+export function destinationHighlights(config: DestinationConfig, lang: string): string[] {
+  if (config.highlights[lang]) return config.highlights[lang];
+  return isSiteLang(lang) ? GENERIC_HIGHLIGHTS[lang] : (config.highlights["en"] ?? []);
 }

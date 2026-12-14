@@ -316,13 +316,12 @@ export function serveStatic(app: Express) {
       // run JavaScript (most AI crawlers) can read plans, prices, FAQs and articles.
       // On any problem the plain page is sent, exactly as before.
       try {
-        // Traditional Chinese at the plain address, English at ?lang=en. Any other language
-        // (the sitemap's per-language links use ?lang=ja and so on) gets the plain page, which
-        // the app then shows in that language, so a crawler is never handed the wrong language.
+        // Traditional Chinese at the plain address; the other five languages at ?lang=xx.
+        // An unknown language gets the plain page.
         const asked = typeof req.query.lang === "string" ? req.query.lang : "zh-TW";
         const seoPage = isSeoLang(asked) ? await getSeoPage(url, asked) : null;
-        // The English version has its own title, description and address.
-        if (seoPage?.meta) html = injectPageMeta(html, seoPage.meta, `${url}?lang=en`);
+        // Versions other than the default have their own title, description and address.
+        if (seoPage?.meta) html = injectPageMeta(html, seoPage.meta, `${url}?lang=${seoPage.lang}`);
         if (seoPage) html = injectSeoPage(html, seoPage);
       } catch (e) {
         console.error("[SEO] page content skipped:", (e as Error).message);

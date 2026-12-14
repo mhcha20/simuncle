@@ -200,10 +200,16 @@ describe("server-written page content", () => {
       path: "/cart",
       jsonLd: [],
       bodyHtml: "",
-      hasAlternate: false,
+      langs: ["zh-TW" as const],
     };
     expect(injectSeoPage(SHELL, empty)).toBe(SHELL);
   });
+
+  // Chinese characters, for checking that a page in another language has none of its own.
+  const HAN = /[\u4e00-\u9fff]/;
+  /** The page text without the footer's links to the other language versions. */
+  const withoutLanguageLinks = (html: string) =>
+    html.replace(/<a href="[^"]*" hreflang="[^"]*">[^<]*<\/a>/g, "");
 
   it("English pages are English throughout and keep the reader in English", () => {
     const namer: Namer = {
@@ -216,10 +222,7 @@ describe("server-written page content", () => {
     expect(page.bodyHtml).toContain('href="/products/JP-7D-5GB?lang=en"');
     expect(page.bodyHtml).toContain("5GB · 7 days · HK$35");
     expect(page.bodyHtml).toContain("How do I activate my Japan eSIM?");
-    // No Chinese text except the link back to the Chinese page.
-    expect(page.bodyHtml.replace("繁體中文", "")).not.toMatch(
-      /[\u4e00-\u9fff]/
-    );
+    expect(withoutLanguageLinks(page.bodyHtml)).not.toMatch(HAN);
     expect(page.meta!.title).toContain("Japan");
     const home = buildHome({ japan: 13 }, "en");
     expect(home.bodyHtml).toContain(
@@ -228,13 +231,58 @@ describe("server-written page content", () => {
     expect(home.bodyHtml).toContain(
       '<a href="/esim/asia?lang=en">Asia eSIM</a>'
     );
-    expect(home.bodyHtml.replace("繁體中文", "")).not.toMatch(
-      /[\u4e00-\u9fff]/
-    );
+    expect(withoutLanguageLinks(home.bodyHtml)).not.toMatch(HAN);
     expect(buildAbout("en").bodyHtml).toContain("not refundable once issued");
   });
 
-  it("the English version declares its language, and both versions point at each other", () => {
+  it("every language builds every page in its own language", () => {
+    const names: Namer = { plan: () => "PLAN", country: () => "PLACE" };
+    for (const lang of ["zh-CN", "ja", "ko", "th"] as const) {
+      const home = buildHome({ japan: 13 }, lang);
+      expect(home.bodyHtml).toContain(`href="/esim/japan?lang=${lang}"`);
+      expect(home.bodyHtml).toContain("HK$13");
+      expect(home.meta!.title.length > 0).toBe(true);
+      const dest = buildDestination(
+        "singapore",
+        [japan7],
+        pricing,
+        names,
+        lang
+      )!;
+      expect(dest.bodyHtml).toContain(
+        `href="/products/JP-7D-5GB?lang=${lang}"`
+      );
+      expect(dest.bodyHtml).toContain("HK$35");
+      for (const p of [
+        home,
+        dest,
+        buildAbout(lang),
+        buildProduct(japan7, pricing, names, lang),
+      ]) {
+        const text = withoutLanguageLinks(p.bodyHtml);
+        // No English or Traditional Chinese left over from a missing translation.
+        expect(text).not.toContain("How do I");
+        expect(text).not.toContain("Instant QR activation");
+        expect(text).not.toContain("Frequently asked");
+        expect(text).not.toContain("常見問題");
+      }
+    }
+    // Korean and Thai pages carry no Chinese wording at all.
+    expect(withoutLanguageLinks(buildHome({}, "ko").bodyHtml)).not.toMatch(HAN);
+    expect(withoutLanguageLinks(buildHome({}, "th").bodyHtml)).not.toMatch(HAN);
+    expect(buildAbout("ja").bodyHtml).toContain("発行後の返金はできません");
+  });
+
+  it("names destinations in each language", () => {
+    const home = (lang: "zh-CN" | "ja" | "ko" | "th") =>
+      buildHome({}, lang).bodyHtml;
+    expect(home("zh-CN")).toContain(">澳大利亚 eSIM</a>");
+    expect(home("ja")).toContain(">ヨーロッパ eSIM</a>");
+    expect(home("ko")).toContain(">일본 eSIM</a>");
+    expect(home("th")).toContain(">eSIM ญี่ปุ่น</a>");
+  });
+
+  it("each version declares its language, and all versions point at each other", () => {
     const en = injectSeoPage(SHELL, buildAbout("en"));
     expect(en).toContain('<html lang="en"');
     expect(en).toContain(
@@ -243,14 +291,25 @@ describe("server-written page content", () => {
     expect(en).toContain(
       '<link rel="alternate" hreflang="en" href="https://simuncle.com/about?lang=en" />'
     );
+    expect(en).toContain(
+      '<link rel="alternate" hreflang="ja" href="https://simuncle.com/about?lang=ja" />'
+    );
+    expect(en).toContain(
+      '<link rel="alternate" hreflang="x-default" href="https://simuncle.com/about" />'
+    );
     expect(en).toContain('<a href="/about" hreflang="zh-TW">繁體中文</a>');
+    expect(en).toContain('<a href="/about?lang=th" hreflang="th">ไทย</a>');
     const zh = injectSeoPage(SHELL, buildHome());
     expect(zh).toContain('<html lang="zh-TW"');
     expect(zh).toContain('hreflang="en" href="https://simuncle.com/?lang=en"');
     expect(zh).toContain('<a href="/?lang=en" hreflang="en">English</a>');
+    expect(zh.match(/rel="alternate"/g)!.length).toBe(7);
+    expect(injectSeoPage(SHELL, buildHome({}, "ko"))).toContain(
+      '<html lang="ko"'
+    );
   });
 
-  it("an article in one language only does not advertise the other", () => {
+  it("an article advertises only the languages it exists in", () => {
     const only = buildArticle({
       slug: "a",
       title: "日本旅遊上網攻略",
@@ -259,13 +318,16 @@ describe("server-written page content", () => {
     const html = injectSeoPage(SHELL, only);
     expect(html).not.toContain('rel="alternate"');
     expect(html).not.toContain(">English</a>");
-    const both = buildArticle(
-      { slug: "a", title: "UK and Japan travel data", hasAlternate: true },
+    const two = buildArticle(
+      { slug: "a", title: "UK and Japan travel data", langs: ["zh-TW", "en"] },
       "en"
     )!;
-    expect(injectSeoPage(SHELL, both)).toContain('hreflang="zh-Hant"');
-    expect(both.bodyHtml).toContain('href="/esim/japan?lang=en"');
-    expect(both.bodyHtml).toContain('href="/esim/uk?lang=en"');
+    const twoHtml = injectSeoPage(SHELL, two);
+    expect(twoHtml).toContain('hreflang="zh-Hant"');
+    expect(twoHtml).not.toContain('hreflang="ja"');
+    expect(two.bodyHtml).not.toContain(">日本語</a>");
+    expect(two.bodyHtml).toContain('href="/esim/japan?lang=en"');
+    expect(two.bodyHtml).toContain('href="/esim/uk?lang=en"');
     // "Ukraine" must not be read as "UK"
     const ukraine = buildArticle(
       { slug: "b", title: "Ukraine travel data" },

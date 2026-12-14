@@ -17,8 +17,7 @@ function countriesOf(p: PlanRow): { id: string; name: string }[] {
     : [];
 }
 
-/** Names in one language of the server-written content. */
-export function namesFor(lang: SeoLang): Namer {
+function namesFor(lang: SeoLang): Namer {
   return {
     plan(p) {
       try {
@@ -41,5 +40,19 @@ export function namesFor(lang: SeoLang): Namer {
   };
 }
 
-export const ZH_TW_NAMES: Namer = namesFor("zh-TW");
-export const EN_NAMES: Namer = namesFor("en");
+const NAMERS: Record<SeoLang, Namer> = {
+  "zh-TW": namesFor("zh-TW"),
+  "zh-CN": namesFor("zh-CN"),
+  en: namesFor("en"),
+  ja: namesFor("ja"),
+  ko: namesFor("ko"),
+  th: namesFor("th"),
+};
+
+/** The names for one language of the server-written content. */
+export function namer(lang: SeoLang): Namer {
+  return NAMERS[lang];
+}
+
+export const ZH_TW_NAMES: Namer = NAMERS["zh-TW"];
+export const EN_NAMES: Namer = NAMERS.en;

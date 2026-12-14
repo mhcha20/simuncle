@@ -20,13 +20,14 @@ import {
   buildHowToInstall,
   buildProduct,
   buildProductsIndex,
+  SEO_LANGS,
   type PlanRow,
   type Pricing,
   type SeoLang,
   type SeoPage,
   toHkd,
 } from "./seoContent";
-import { EN_NAMES, ZH_TW_NAMES } from "./seoNames";
+import { namer } from "./seoNames";
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 2000;
@@ -87,8 +88,42 @@ async function homeFromPrices(): Promise<Record<string, number>> {
   return out;
 }
 
+/** Article columns for each language. */
+const ARTICLE_COLS = {
+  "zh-TW": {
+    title: articles.titleZhTW,
+    excerpt: articles.excerptZhTW,
+    content: articles.contentZhTW,
+  },
+  "zh-CN": {
+    title: articles.titleZhCN,
+    excerpt: articles.excerptZhCN,
+    content: articles.contentZhCN,
+  },
+  en: {
+    title: articles.titleEn,
+    excerpt: articles.excerptEn,
+    content: articles.contentEn,
+  },
+  ja: {
+    title: articles.titleJa,
+    excerpt: articles.excerptJa,
+    content: articles.contentJa,
+  },
+  ko: {
+    title: articles.titleKo,
+    excerpt: articles.excerptKo,
+    content: articles.contentKo,
+  },
+  th: {
+    title: articles.titleTh,
+    excerpt: articles.excerptTh,
+    content: articles.contentTh,
+  },
+} as const;
+
 async function build(urlPath: string, lang: SeoLang): Promise<SeoPage | null> {
-  const names = lang === "en" ? EN_NAMES : ZH_TW_NAMES;
+  const names = namer(lang);
   if (urlPath === "/") return buildHome(await homeFromPrices(), lang);
   if (urlPath === "/about") return buildAbout(lang);
   if (urlPath === "/products") return buildProductsIndex(lang);
@@ -129,30 +164,19 @@ async function build(urlPath: string, lang: SeoLang): Promise<SeoPage | null> {
     return buildProduct(product as unknown as PlanRow, pricing, names, lang);
   }
 
+  const cols = ARTICLE_COLS[lang];
+
   if (urlPath === "/blog") {
     const db = await getDb();
     if (!db) return buildBlogIndex([], lang);
+    // An article with no title in this language is left out of this language's list.
     const rows = await db
-      .select({
-        slug: articles.slug,
-        titleZhTW: articles.titleZhTW,
-        excerptZhTW: articles.excerptZhTW,
-        titleEn: articles.titleEn,
-        excerptEn: articles.excerptEn,
-      })
+      .select({ slug: articles.slug, title: cols.title, excerpt: cols.excerpt })
       .from(articles)
       .where(eq(articles.status, "published"))
       .orderBy(desc(articles.publishedAt))
       .limit(40);
-    // An article with no title in this language is left out of this language's list.
-    return buildBlogIndex(
-      rows.map(r => ({
-        slug: r.slug,
-        title: lang === "en" ? r.titleEn : r.titleZhTW,
-        excerpt: lang === "en" ? r.excerptEn : r.excerptZhTW,
-      })),
-      lang
-    );
+    return buildBlogIndex(rows, lang);
   }
 
   if (urlPath.startsWith("/blog/")) {
@@ -163,33 +187,43 @@ async function build(urlPath: string, lang: SeoLang): Promise<SeoPage | null> {
       .select({
         slug: articles.slug,
         status: articles.status,
-        titleZhTW: articles.titleZhTW,
-        excerptZhTW: articles.excerptZhTW,
-        contentZhTW: articles.contentZhTW,
-        titleEn: articles.titleEn,
-        excerptEn: articles.excerptEn,
-        contentEn: articles.contentEn,
+        title: cols.title,
+        excerpt: cols.excerpt,
+        content: cols.content,
         coverImage: articles.coverImage,
         publishedAt: articles.publishedAt,
         updatedAt: articles.updatedAt,
+        // Titles in every language, to know which versions of the article exist.
+        titleZhTW: articles.titleZhTW,
+        titleZhCN: articles.titleZhCN,
+        titleEn: articles.titleEn,
+        titleJa: articles.titleJa,
+        titleKo: articles.titleKo,
+        titleTh: articles.titleTh,
       })
       .from(articles)
       .where(eq(articles.slug, slug))
       .limit(1);
     const a = rows[0];
     if (!a || a.status !== "published") return null;
-    const en = lang === "en";
+    const titles: Record<SeoLang, string | null> = {
+      "zh-TW": a.titleZhTW,
+      "zh-CN": a.titleZhCN,
+      en: a.titleEn,
+      ja: a.titleJa,
+      ko: a.titleKo,
+      th: a.titleTh,
+    };
     return buildArticle(
       {
         slug: a.slug,
-        title: en ? a.titleEn : a.titleZhTW,
-        excerpt: en ? a.excerptEn : a.excerptZhTW,
-        contentHtml: await articleHtml(en ? a.contentEn : a.contentZhTW),
+        title: a.title,
+        excerpt: a.excerpt,
+        contentHtml: await articleHtml(a.content),
         coverImage: a.coverImage,
         publishedAt: a.publishedAt,
         updatedAt: a.updatedAt,
-        // Only point to the other language when the article was written or translated in it.
-        hasAlternate: Boolean(en ? a.titleZhTW : a.titleEn),
+        langs: SEO_LANGS.filter(l => Boolean(titles[l])),
       },
       lang
     );
