@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildAbout,
   buildArticle,
   buildDestination,
   buildHome,
@@ -7,6 +8,7 @@ import {
   injectSeoPage,
   planData,
   toHkd,
+  type Namer,
   type PlanRow,
 } from "./seoContent";
 
@@ -114,6 +116,74 @@ describe("server-written page content", () => {
     expect(html.match(/<\/script>/g)!.length).toBe(page.jsonLd.length);
     for (const m of html.matchAll(/<script[^>]*>(.*?)<\/script>/g))
       JSON.parse(m[1]);
+  });
+
+  it("uses the shop's plan and country names when given them, and the admin's own name first", () => {
+    const namer: Namer = { plan: () => "日本 7天 5GB", country: () => "日本" };
+    const page = buildDestination("japan", [japan7], pricing, namer);
+    expect(page!.bodyHtml).toContain(">日本 7天 5GB</a>");
+    expect(page!.bodyHtml).not.toContain("Japan 5GB (7 Days)");
+    const product = buildProduct(japan7, pricing, namer);
+    expect(product.bodyHtml).toContain("覆蓋國家及地區：日本");
+    const custom = buildProduct(
+      { ...japan7, customName: "東京特選" },
+      pricing,
+      namer
+    );
+    expect(custom.bodyHtml).toContain("<h2>東京特選</h2>");
+  });
+
+  it("quotes the cheapest plan found, even when it is not among the nine listed", () => {
+    const dear = Array.from({ length: 9 }, (_, i) => ({
+      ...japan7,
+      productId: `tgt_D${i}`,
+      price: "10",
+    }));
+    const page = buildDestination(
+      "japan",
+      [...dear, { ...japan7, productId: "tgt_CHEAP", price: "1" }],
+      pricing
+    );
+    // 1 USD + 30% = 1.3, x 7.8 = 10.14 -> HK$10
+    expect(page!.bodyHtml).toContain("由 HK$10 起");
+    expect(page!.bodyHtml).not.toContain("tgt_CHEAP");
+  });
+
+  it("destination pages end with the questions common to all destinations", () => {
+    const page = buildDestination("japan", [], pricing);
+    expect(page!.bodyHtml).toContain("每日計和總量計的方案有甚麼分別？");
+    const faq = page!.jsonLd.find(
+      o => (o as { "@type": string })["@type"] === "FAQPage"
+    ) as { mainEntity: unknown[] };
+    expect(faq.mainEntity.length).toBe(7);
+  });
+
+  it("home page shows a starting price only where one is known", () => {
+    const page = buildHome({ japan: 13, korea: 0 });
+    expect(page.bodyHtml).toContain(
+      '<a href="/esim/japan">日本 eSIM</a>：由 HK$13 起'
+    );
+    expect(page.bodyHtml).toContain('<a href="/esim/korea">韓國 eSIM</a></li>');
+  });
+
+  it("about page names the company and how to reach it", () => {
+    const page = buildAbout();
+    expect(page.bodyHtml).toContain("由 Simuncle.com 營運");
+    expect(page.bodyHtml).toContain("support@simuncle.com");
+    const org = page.jsonLd[0] as { legalName: string; email: string };
+    expect(org.legalName).toBe("Simuncle.com");
+    expect(org.email).toBe("support@simuncle.com");
+  });
+
+  it("an article links to the destinations its title names", () => {
+    const page = buildArticle({
+      slug: "a",
+      titleZhTW: "日本旅遊上網攻略",
+      contentHtml: "<p>內文</p>",
+    });
+    expect(page!.bodyHtml).toContain('href="/esim/japan"');
+    expect(page!.bodyHtml).not.toContain('href="/esim/korea"');
+    expect(page!.bodyHtml).toContain("<p>內文</p>");
   });
 
   it("leaves the shell alone when there is nothing to add", () => {

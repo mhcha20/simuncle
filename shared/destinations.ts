@@ -406,3 +406,47 @@ export const DESTINATIONS: DestinationConfig[] = [
 ];
 
 export const DEST_MAP: Record<string, DestinationConfig> = Object.fromEntries(DESTINATIONS.map((d) => [d.slug, d]));
+
+/**
+ * Questions that apply to every destination, shown after the destination's own.
+ * Traditional Chinese and English only, like the per-destination questions above;
+ * other languages get the English ones.
+ */
+const COMMON_FAQS: Record<"zh-TW" | "en", { q: string; a: string }[]> = {
+  "zh-TW": [
+    {
+      q: "旅行期間一般要用幾多數據？",
+      a: "只用地圖、訊息及社交平台的話，一般每日約 500MB 至 1GB 已足夠。經常看影片、視像通話或開熱點分享給其他裝置，建議選擇每日 2GB 以上或無限數據方案。",
+    },
+    {
+      q: "每日計和總量計的方案有甚麼分別？",
+      a: "每日方案每天有固定的高速數據量，用完後當日會降速或暫停（視乎方案），翌日重新計算。總量方案在有效期內可自由使用全部數據，用完即止。行程每日用量平均可選每日方案，用量不固定則總量方案較靈活。",
+    },
+    {
+      q: "幾時購買和安裝最好？",
+      a: "建議出發前購買，並在有穩定 Wi-Fi 時先安裝 eSIM。付款後 QR Code 會即時以電郵送達。各方案的有效期計算方式請參閱方案說明。",
+    },
+  ],
+  en: [
+    {
+      q: "How much data do I need for a trip?",
+      a: "For maps, messaging and social media, about 500MB to 1GB a day is usually enough. If you watch a lot of video, make video calls or share a hotspot with other devices, choose 2GB a day or more, or an unlimited plan.",
+    },
+    {
+      q: "What is the difference between daily and total-data plans?",
+      a: "A daily plan gives a fixed amount of high-speed data each day; after that the speed is reduced or data stops for the day (depending on the plan), and it resets the next day. A total-data plan lets you use the whole allowance any time within the validity period. Daily plans suit steady use; total-data plans are more flexible when your use varies.",
+    },
+    {
+      q: "When should I buy and install it?",
+      a: "Buy before you leave and install the eSIM while you have reliable Wi-Fi. The QR code is emailed straight after payment. See each plan's details for how its validity period is counted.",
+    },
+  ],
+};
+
+/** A destination's questions in one language, followed by the questions common to all destinations. */
+export function destinationFaqs(config: DestinationConfig, lang: string): { q: string; a: string }[] {
+  const own = config.faqs[lang] ?? config.faqs["en"] ?? [];
+  // Match the language the destination's own questions ended up in.
+  const common = lang === "zh-TW" && config.faqs["zh-TW"] ? COMMON_FAQS["zh-TW"] : COMMON_FAQS.en;
+  return [...own, ...common];
+}

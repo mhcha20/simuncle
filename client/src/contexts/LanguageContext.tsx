@@ -2145,6 +2145,12 @@ function detectBrowserLanguage(): Language {
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() => {
+    // A language named in the address (?lang=en) wins, so the per-language links in the
+    // sitemap open in that language. It is not saved: the visitor's own choice stays.
+    const fromUrl = new URLSearchParams(window.location.search).get("lang");
+    if (fromUrl === "zh-TW" || fromUrl === "zh-CN" || fromUrl === "en" || fromUrl === "ja" || fromUrl === "ko" || fromUrl === "th") {
+      return fromUrl;
+    }
     const saved = localStorage.getItem("esim-uncle-lang");
     if (saved === "zh-TW" || saved === "zh-CN" || saved === "en" || saved === "ja" || saved === "ko" || saved === "th") {
       return saved as Language;

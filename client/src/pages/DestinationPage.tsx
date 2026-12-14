@@ -21,7 +21,7 @@ import NotFound from "./NotFound";
 import { translatePlanName, translateCountry } from "@/lib/countryNames";
 import { toDisplayChinese } from "@/lib/zhConvert";
 import { encodeProductSlug } from "@shared/productSlug";
-import { DEST_MAP } from "@shared/destinations";
+import { DEST_MAP, destinationFaqs } from "@shared/destinations";
 
 // ---- Filter constants (same as Products.tsx) ----
 const DURATION_OPTIONS = [
@@ -250,7 +250,7 @@ export default function DestinationPage() {
   const description = config.descriptions[langKey] ?? config.descriptions["en"];
   const keywords = config.keywords[langKey] ?? config.keywords["en"];
   const highlights = config.highlights[langKey] ?? config.highlights["en"];
-  const faqs = config.faqs[langKey] ?? config.faqs["en"] ?? [];
+  const faqs = destinationFaqs(config, langKey);
   const totalCount = productsData?.total ?? 0;
 
   // Active filter count

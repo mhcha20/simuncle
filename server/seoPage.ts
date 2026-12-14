@@ -9,9 +9,10 @@
  */
 import { desc, eq } from "drizzle-orm";
 import { articles } from "../drizzle/schema";
-import { DEST_MAP } from "../shared/destinations";
+import { DEST_MAP, DESTINATIONS } from "../shared/destinations";
 import { getDb, getProductById, getProducts, getSetting } from "./db";
 import {
+  buildAbout,
   buildArticle,
   buildBlogIndex,
   buildDestination,
@@ -22,7 +23,9 @@ import {
   type PlanRow,
   type Pricing,
   type SeoPage,
+  toHkd,
 } from "./seoContent";
+import { ZH_TW_NAMES } from "./seoNames";
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 2000;
@@ -52,8 +55,40 @@ async function articleHtml(raw: string | null | undefined): Promise<string> {
   return raw;
 }
 
+/**
+ * Cheapest plan for each destination, for the "由 HK$X 起" on the home page.
+ * A destination whose lookup fails is simply shown without a price.
+ */
+async function homeFromPrices(): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  try {
+    const pricing = await getPricing();
+    await Promise.all(
+      DESTINATIONS.map(async d => {
+        try {
+          const { products } = await getProducts({
+            region: d.region,
+            search: d.searchQuery,
+            limit: 1,
+            offset: 0,
+            sortBy: "price_asc",
+          });
+          const cheapest = products[0];
+          if (cheapest) out[d.slug] = toHkd(cheapest.price, pricing);
+        } catch {
+          // no price for this destination
+        }
+      })
+    );
+  } catch {
+    // no prices at all: the home page still lists the destinations
+  }
+  return out;
+}
+
 async function build(urlPath: string): Promise<SeoPage | null> {
-  if (urlPath === "/") return buildHome();
+  if (urlPath === "/") return buildHome(await homeFromPrices());
+  if (urlPath === "/about") return buildAbout();
   if (urlPath === "/products") return buildProductsIndex();
   if (urlPath === "/how-to-install") return buildHowToInstall();
 
@@ -78,7 +113,7 @@ async function build(urlPath: string): Promise<SeoPage | null> {
     const ordered = config.region
       ? rows
       : [...rows.filter(isSingle), ...rows.filter(p => !isSingle(p))];
-    return buildDestination(slug, ordered, pricing);
+    return buildDestination(slug, ordered, pricing, ZH_TW_NAMES);
   }
 
   if (urlPath.startsWith("/products/")) {
@@ -89,7 +124,7 @@ async function build(urlPath: string): Promise<SeoPage | null> {
       getPricing(),
     ]);
     if (!product) return null;
-    return buildProduct(product as unknown as PlanRow, pricing);
+    return buildProduct(product as unknown as PlanRow, pricing, ZH_TW_NAMES);
   }
 
   if (urlPath === "/blog") {

@@ -32,6 +32,11 @@ const PAGE_META: Record<string, { title: string; description: string; h1: string
     description: "SIM uncle 旅遊資訊中心：eSIM 使用教學、各國網絡攻略、旅遊貼士及最新優惠。出發前必讀，讓你的旅程網絡暢通無阻。",
     h1: "Travel Tips & eSIM Guides",
   },
+  "/about": {
+    title: "關於 SIM uncle | 香港旅遊 eSIM 網上商店",
+    description: "SIM uncle（simuncle.com）是香港的旅遊 eSIM 網上商店，提供覆蓋 200+ 個國家及地區的 eSIM 數據方案。了解我們的服務、付款方式及聯絡方法。",
+    h1: "關於 SIM uncle",
+  },
   "/track-order": {
     title: "查詢訂單 | SIM uncle eSIM 訂單追蹤",
     description: "輸入電郵地址及訂單號碼查詢你的 SIM uncle eSIM 訂單狀態，取得 QR Code 啟動碼及 LPA 字串，隨時查看數據用量。",
@@ -311,7 +316,11 @@ export function serveStatic(app: Express) {
       // run JavaScript (most AI crawlers) can read plans, prices, FAQs and articles.
       // On any problem the plain page is sent, exactly as before.
       try {
-        const seoPage = await getSeoPage(url);
+        // The text is Traditional Chinese. A request for another language (?lang=en, as the
+        // sitemap's per-language links use) gets the plain page, which the app then shows in
+        // that language, so a crawler is never handed text in the wrong language.
+        const lang = typeof req.query.lang === "string" ? req.query.lang : "zh-TW";
+        const seoPage = lang === "zh-TW" ? await getSeoPage(url) : null;
         if (seoPage) html = injectSeoPage(html, seoPage);
       } catch (e) {
         console.error("[SEO] page content skipped:", (e as Error).message);

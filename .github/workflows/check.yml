@@ -21,3 +21,5 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - run: pnpm build
+      # The server bundle imports this at start-up; fail here, not on Railway, if Node cannot load it.
+      - run: node --input-type=module -e "await import('opencc-js/core'); console.log('opencc-js/core loads')"

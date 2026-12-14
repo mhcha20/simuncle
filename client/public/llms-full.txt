@@ -18,7 +18,7 @@ SIM uncle is an eSIM retailer targeting Hong Kong travellers and international t
 
 ### Single-Country eSIM Plans
 Data plans valid in one specific country. Popular destinations:
-- Japan (日本): 1GB–Unlimited, 3–30 days, from HK$28
+- Japan (日本): 1GB–Unlimited, 3–30 days
 - South Korea (韓國): 1GB–Unlimited, 3–30 days
 - Thailand (泰國): 1GB–Unlimited, 3–30 days
 - Singapore (新加坡): 1GB–Unlimited, 3–30 days
@@ -39,10 +39,7 @@ For customers whose eSIM data is running low, add-on plans extend data without b
 
 ## Pricing
 
-All prices in Hong Kong Dollars (HKD). Typical price range:
-- Short trips (3–7 days, 1–3GB): HK$28–HK$88
-- Standard trips (7–14 days, 3–10GB): HK$58–HK$168
-- Long trips (30 days, unlimited): HK$128–HK$298
+All prices are in Hong Kong Dollars (HKD). Prices change with supplier costs and exchange rates, so this file does not list them. Current plans and prices for each destination are on its page, for example https://simuncle.com/esim/japan and https://simuncle.com/esim/korea; the home page https://simuncle.com shows the starting price for each popular destination.
 
 ## How to Buy
 
@@ -77,6 +74,9 @@ Note: iPhone models purchased in mainland China, Hong Kong (some models), and ce
 ## Customer Support
 
 - **WhatsApp**: +852-9888-5159
+- **Email**: support@simuncle.com
+- **Operated by**: Simuncle.com
+- **About page**: https://simuncle.com/about
 - **Languages**: Cantonese (廣東話), Mandarin (普通話), English
 - **Response time**: Typically within 1 hour during business hours (HKT 09:00–22:00)
 
@@ -97,7 +97,7 @@ A: An eSIM (embedded SIM) is a digital SIM card built into your smartphone or ta
 A: Yes. SIM uncle is a registered Hong Kong business. Payments are processed securely via Stripe. Customer reviews are available on the website.
 
 **Q: What if my eSIM doesn't work?**
-A: Contact SIM uncle via WhatsApp (+852-9888-5159). The support team will troubleshoot and, if necessary, issue a replacement or refund.
+A: Contact SIM uncle via WhatsApp (+852-9888-5159) or email (support@simuncle.com). The support team will troubleshoot and, if necessary, issue a replacement or refund.
 
 **Q: Can I buy an eSIM as a gift?**
 A: Yes. Enter the recipient's email at checkout and the QR code will be sent directly to them.

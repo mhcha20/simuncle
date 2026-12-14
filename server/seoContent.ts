@@ -13,12 +13,14 @@
  * This file only builds strings from data handed to it (no database, no network),
  * which keeps it easy to test. server/seoPage.ts fetches the data.
  */
+import { ABOUT } from "../shared/aboutContent";
 import {
   DEST_MAP,
   DESTINATIONS,
+  destinationFaqs,
   type DestinationConfig,
 } from "../shared/destinations";
-import { HOME_FAQS, SITE } from "../shared/siteFacts";
+import { homeFaqs, SITE } from "../shared/siteFacts";
 import { encodeProductSlug } from "../shared/productSlug";
 
 const BASE_URL = SITE.url;
@@ -60,6 +62,23 @@ export interface ArticleRow {
   updatedAt?: Date | null;
 }
 
+/**
+ * Turns supplier wording into what the shop shows: "日本 7天 5GB" in place of
+ * "Japan-NTT DoCoMo Local-Daily 1GB-eSIM Carrier of 60 days", "南韓" in place of "South Korea".
+ * The real one (server/seoNames.ts) uses the same helpers as the pages; the default
+ * here leaves text as stored, which keeps this file free of other imports.
+ */
+export interface Namer {
+  /** Display name for a plan, or null to use the stored name */
+  plan(p: PlanRow): string | null;
+  country(c: { id: string; name: string }): string;
+}
+
+export const RAW_NAMES: Namer = {
+  plan: () => null,
+  country: c => c.name || c.id,
+};
+
 // ---------- small helpers ----------
 
 export function esc(s: unknown): string {
@@ -88,7 +107,7 @@ export function toHkd(usdPrice: string | number, pricing: Pricing): number {
   return Math.round(withMarkup * pricing.hkdRate);
 }
 
-/** "5GB", "500MB/天", "無限數據", or "" when the amount is not known. */
+/** "5GB", "500MB", "無限數據", or "" when the amount is not known. */
 export function planData(p: PlanRow): string {
   const raw =
     p.dataAmount == null || p.dataAmount === ""
@@ -98,7 +117,8 @@ export function planData(p: PlanRow): string {
   if (Number.isFinite(raw) && raw > 0) {
     const unit = p.dataUnit || "GB";
     // Suppliers store 500MB as 0.488GB; show it the way the plan is sold.
-    if (unit.toUpperCase() === "GB" && raw < 1) return `${Math.round((raw * 1024) / 10) * 10}MB`;
+    if (unit.toUpperCase() === "GB" && raw < 1)
+      return `${Math.round((raw * 1024) / 10) * 10}MB`;
     return `${raw}${unit}`;
   }
   if (/unlimited/i.test(p.name)) return "無限數據";
@@ -106,11 +126,12 @@ export function planData(p: PlanRow): string {
   return m ? `${m[1]}${m[2].toUpperCase()}` : "";
 }
 
-export function planName(p: PlanRow): string {
-  return (p.customName || p.name || "eSIM 方案").trim();
+/** The admin's own name for the plan wins, then the shop's short name, then the supplier's. */
+export function planName(p: PlanRow, namer: Namer = RAW_NAMES): string {
+  return (p.customName || namer.plan(p) || p.name || "eSIM 方案").trim();
 }
 
-function planCountries(p: PlanRow): string[] {
+function planCountries(p: PlanRow, namer: Namer): string[] {
   let arr: unknown = p.countries;
   if (typeof arr === "string") {
     try {
@@ -121,15 +142,14 @@ function planCountries(p: PlanRow): string[] {
   }
   if (!Array.isArray(arr)) return [];
   return arr
-    .map(c =>
-      c && typeof c === "object"
-        ? String(
-            (c as { name?: unknown; id?: unknown }).name ??
-              (c as { id?: unknown }).id ??
-              ""
-          )
-        : ""
-    )
+    .map(c => {
+      if (!c || typeof c !== "object") return "";
+      const { id, name } = c as { id?: unknown; name?: unknown };
+      return namer.country({
+        id: String(id ?? ""),
+        name: String(name ?? id ?? ""),
+      });
+    })
     .filter(Boolean);
 }
 
@@ -158,7 +178,10 @@ function wrap(inner: string): string {
 }
 
 function footerHtml(): string {
-  return `<nav><p><a href="/">SIM uncle 主頁</a> · <a href="/products">所有 eSIM 方案</a> · <a href="/how-to-install">安裝教學</a> · <a href="/blog">旅遊資訊</a> · <a href="/track-order">查詢訂單</a> · <a href="/privacy">私隱政策</a></p><p>客戶服務 WhatsApp：<a href="${SITE.whatsappUrl}">${SITE.whatsappDisplay}</a>（廣東話、普通話、英文）</p></nav>`;
+  return (
+    `<nav><p><a href="/">SIM uncle 主頁</a> · <a href="/products">所有 eSIM 方案</a> · <a href="/how-to-install">安裝教學</a> · <a href="/blog">旅遊資訊</a> · <a href="/track-order">查詢訂單</a> · <a href="/about">關於我們</a> · <a href="/privacy">私隱政策</a></p>` +
+    `<p>客戶服務 WhatsApp：<a href="${SITE.whatsappUrl}">${SITE.whatsappDisplay}</a>（廣東話、普通話、英文） · 電郵：<a href="mailto:${SITE.email}">${SITE.email}</a></p></nav>`
+  );
 }
 
 function faqHtml(faqs: { q: string; a: string }[]): string {
@@ -199,6 +222,8 @@ export function organizationJsonLd(): object {
     "@id": `${BASE_URL}/#organization`,
     name: SITE.name,
     alternateName: ["SIM uncle eSIM", "eSIM 叔叔", "SIMuncle"],
+    legalName: SITE.legalName,
+    email: SITE.email,
     url: BASE_URL,
     logo: SITE.logo,
     description:
@@ -214,13 +239,14 @@ export function organizationJsonLd(): object {
       "@type": "ContactPoint",
       contactType: "customer service",
       telephone: SITE.whatsappTel,
+      email: SITE.email,
       url: SITE.whatsappUrl,
       availableLanguage: ["yue", "zh", "en"],
     },
   };
 }
 
-function planLine(p: PlanRow, pricing: Pricing): string {
+function planLine(p: PlanRow, pricing: Pricing, namer: Namer): string {
   const data = planData(p);
   const days = Number(p.validityDays ?? 0);
   const price = toHkd(p.price, pricing);
@@ -231,20 +257,21 @@ function planLine(p: PlanRow, pricing: Pricing): string {
   ]
     .filter(Boolean)
     .join(" · ");
-  return `<li><a href="${esc(planUrl(p))}">${esc(planName(p))}</a>${bits ? ` — ${esc(bits)}` : ""}</li>`;
+  return `<li><a href="${esc(planUrl(p))}">${esc(planName(p, namer))}</a>${bits ? ` — ${esc(bits)}` : ""}</li>`;
 }
 
 function productJsonLd(
   p: PlanRow,
   pricing: Pricing,
-  description: string
+  description: string,
+  namer: Namer
 ): object {
   const price = toHkd(p.price, pricing);
   const url = `${BASE_URL}${planUrl(p)}`;
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: planName(p),
+    name: planName(p, namer),
     description,
     url,
     brand: { "@type": "Brand", name: SITE.name },
@@ -266,20 +293,22 @@ function productJsonLd(
 
 // ---------- pages ----------
 
-export function buildHome(): SeoPage {
-  const faqs = HOME_FAQS.map(f => ({ q: f.q.zhTW, a: f.a.zhTW }));
-  const destLinks = DESTINATIONS.map(
-    d => `<li><a href="/esim/${d.slug}">${esc(destShortName(d))} eSIM</a></li>`
-  ).join("");
+/** @param fromPrices cheapest plan per destination slug in HKD, where known */
+export function buildHome(fromPrices: Record<string, number> = {}): SeoPage {
+  const faqs = homeFaqs("zh-TW");
+  const destLinks = DESTINATIONS.map(d => {
+    const from = fromPrices[d.slug];
+    return `<li><a href="/esim/${d.slug}">${esc(destShortName(d))} eSIM</a>${from > 0 ? `：由 HK$${from} 起` : ""}</li>`;
+  }).join("");
   const body = wrap(
     `<h2>SIM uncle：全球 eSIM 即買即用</h2>` +
-      `<p>SIM uncle（simuncle.com）是香港的旅遊 eSIM 網上商店，${SITE.foundingDate} 年成立，提供覆蓋 200+ 個國家及地區的 eSIM 數據方案。無需換 SIM 卡，掃描 QR Code 即可上網。</p>` +
+      `<p>SIM uncle（simuncle.com）是香港的旅遊 eSIM 網上商店，由 ${SITE.legalName} 營運，${SITE.foundingDate} 年成立，提供覆蓋 200+ 個國家及地區的 eSIM 數據方案。無需換 SIM 卡，掃描 QR Code 即可上網。</p>` +
       `<ul>` +
       `<li>付款後 QR Code 即時以電郵送達，無需等候寄件</li>` +
       `<li>所有方案以港幣（HKD）結算</li>` +
       `<li>支援 Visa、Mastercard、Apple Pay 及 Google Pay，付款由 Stripe 處理</li>` +
       `<li>支援 4G/5G 網絡，設有單一國家、地區多國及全球方案</li>` +
-      `<li>WhatsApp 客戶服務：${SITE.whatsappDisplay}（廣東話、普通話、英文）</li>` +
+      `<li>客戶服務：WhatsApp ${SITE.whatsappDisplay}（廣東話、普通話、英文）或電郵 ${SITE.email}</li>` +
       `</ul>` +
       `<h2>熱門目的地 eSIM</h2><ul>${destLinks}</ul>` +
       `<p><a href="/products">瀏覽所有 eSIM 方案</a></p>` +
@@ -335,18 +364,20 @@ export function buildProductsIndex(): SeoPage {
 export function buildDestination(
   slug: string,
   plans: PlanRow[],
-  pricing: Pricing
+  pricing: Pricing,
+  namer: Namer = RAW_NAMES
 ): SeoPage | null {
   const d = DEST_MAP[slug];
   if (!d) return null;
   const title = d.names["zh-TW"] ?? d.names.en ?? slug;
   const description = d.descriptions["zh-TW"] ?? d.descriptions.en ?? "";
   const highlights = d.highlights["zh-TW"] ?? d.highlights.en ?? [];
-  const faqs = d.faqs["zh-TW"] ?? d.faqs.en ?? [];
+  const faqs = destinationFaqs(d, "zh-TW");
   const shown = plans.slice(0, 9);
   const path = `/esim/${slug}`;
 
-  const prices = shown.map(p => toHkd(p.price, pricing)).filter(n => n > 0);
+  // Cheapest of everything found, not only of the nine listed
+  const prices = plans.map(p => toHkd(p.price, pricing)).filter(n => n > 0);
   const fromPrice = prices.length > 0 ? Math.min(...prices) : 0;
 
   const body = wrap(
@@ -358,7 +389,7 @@ export function buildDestination(
       (shown.length > 0
         ? `<h2>${esc(destShortName(d))} eSIM 方案及價錢（港幣）</h2>` +
           (fromPrice > 0 ? `<p>由 HK$${fromPrice} 起。</p>` : "") +
-          `<ul>${shown.map(p => planLine(p, pricing)).join("")}</ul>`
+          `<ul>${shown.map(p => planLine(p, pricing, namer)).join("")}</ul>`
         : "") +
       faqHtml(faqs)
   );
@@ -389,7 +420,8 @@ export function buildDestination(
           pricing,
           [data, days > 0 ? `${days} 天` : "", `${destShortName(d)} eSIM`]
             .filter(Boolean)
-            .join("，")
+            .join("，"),
+          namer
         ) as Record<string, unknown>;
         return { "@type": "ListItem", position: i + 1, item };
       }),
@@ -398,12 +430,16 @@ export function buildDestination(
   return { jsonLd, bodyHtml: body };
 }
 
-export function buildProduct(p: PlanRow, pricing: Pricing): SeoPage {
-  const name = planName(p);
+export function buildProduct(
+  p: PlanRow,
+  pricing: Pricing,
+  namer: Namer = RAW_NAMES
+): SeoPage {
+  const name = planName(p, namer);
   const data = planData(p);
   const days = Number(p.validityDays ?? 0);
   const price = toHkd(p.price, pricing);
-  const countries = planCountries(p);
+  const countries = planCountries(p, namer);
   const countriesText =
     countries.length > 0
       ? countries.slice(0, 12).join("、") +
@@ -437,7 +473,7 @@ export function buildProduct(p: PlanRow, pricing: Pricing): SeoPage {
         { name: "eSIM 方案", path: "/products" },
         { name, path: planUrl(p) },
       ]),
-      productJsonLd(p, pricing, summary),
+      productJsonLd(p, pricing, summary, namer),
     ],
     bodyHtml: wrap(
       `<h2>${esc(name)}</h2><ul>${rows}</ul>${longText ? `<p>${esc(longText)}</p>` : ""}`
@@ -469,12 +505,21 @@ export function buildBlogIndex(articles: ArticleRow[]): SeoPage {
   };
 }
 
+/** Destination pages whose place name appears in an article title, e.g. "日本" -> /esim/japan. */
+function relatedDestinations(title: string): DestinationConfig[] {
+  return DESTINATIONS.filter(d => {
+    const name = destShortName(d);
+    return name.length > 0 && title.includes(name);
+  }).slice(0, 4);
+}
+
 export function buildArticle(a: ArticleRow): SeoPage | null {
   if (!a.titleZhTW) return null;
   const path = `/blog/${a.slug}`;
   const published = iso(a.publishedAt);
   const modified = iso(a.updatedAt) ?? published;
   const excerpt = stripTags(a.excerptZhTW).slice(0, 300);
+  const related = relatedDestinations(a.titleZhTW);
   return {
     jsonLd: [
       organizationJsonLd(),
@@ -499,12 +544,43 @@ export function buildArticle(a: ArticleRow): SeoPage | null {
     ],
     bodyHtml: wrap(
       `<article><h2>${esc(a.titleZhTW)}</h2>` +
-        (published
-          ? `<p><time datetime="${published}">${published.slice(0, 10)}</time></p>`
-          : "") +
+        `<p>作者：SIM uncle${published ? ` · 發佈：<time datetime="${published}">${published.slice(0, 10)}</time>` : ""}${modified && modified !== published ? ` · 更新：<time datetime="${modified}">${modified.slice(0, 10)}</time>` : ""}</p>` +
         // Article HTML is written in the admin area and is already shown as-is by the page itself.
         (a.contentHtml || (excerpt ? `<p>${esc(excerpt)}</p>` : "")) +
-        `</article>`
+        `</article>` +
+        (related.length > 0
+          ? `<h2>相關 eSIM 方案</h2><ul>${related.map(d => `<li><a href="/esim/${d.slug}">${esc(destShortName(d))} eSIM 方案及價錢</a></li>`).join("")}</ul>`
+          : "")
+    ),
+  };
+}
+
+export function buildAbout(): SeoPage {
+  const c = ABOUT["zh-TW"];
+  return {
+    jsonLd: [
+      organizationJsonLd(),
+      breadcrumb([
+        { name: "首頁", path: "/" },
+        { name: c.title, path: "/about" },
+      ]),
+      {
+        "@context": "https://schema.org",
+        "@type": "AboutPage",
+        name: c.title,
+        url: `${BASE_URL}/about`,
+        inLanguage: "zh-HK",
+        about: { "@id": `${BASE_URL}/#organization` },
+      },
+    ],
+    bodyHtml: wrap(
+      `<h2>${esc(c.title)}</h2><p>${esc(c.intro)}</p>` +
+        c.sections
+          .map(
+            sec =>
+              `<h3>${esc(sec.heading)}</h3>${sec.body.map(b => `<p>${esc(b)}</p>`).join("")}`
+          )
+          .join("")
     ),
   };
 }

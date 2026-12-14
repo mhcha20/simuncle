@@ -1,5 +1,5 @@
 import { useLanguage } from "@/contexts/LanguageContext";
-import { HOME_FAQS } from "@shared/siteFacts";
+import { homeFaqs, SITE } from "@shared/siteFacts";
 import { BIG_DATA_MIN_GB, BIG_DATA_SUBTITLE, BIG_DATA_TITLE, pickBigDataPlans } from "@/lib/bigDataPlans";
 import { dataFromName, shortPlanName, unlimitedDailyFromName } from "@/lib/planName";
 import { trackSearch } from "@/lib/gtm";
@@ -583,6 +583,8 @@ export default function Home() {
     "@type": "Organization",
     "name": "SIM uncle",
     "alternateName": ["SIM uncle eSIM", "eSIM 叔叔", "SIMuncle"],
+    "legalName": SITE.legalName,
+    "email": SITE.email,
     "url": "https://simuncle.com",
     "logo": {
       "@type": "ImageObject",
@@ -634,17 +636,16 @@ export default function Home() {
     ]
   };
 
-  // Same questions the server writes into the HTML it sends (server/seoContent.ts)
+  // Same questions the server writes into the HTML it sends (server/seoContent.ts),
+  // shown on the page below and described to search engines here.
+  const faqs = homeFaqs(language);
   const faqJsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    "mainEntity": HOME_FAQS.map((faq) => ({
+    "mainEntity": faqs.map((faq) => ({
       "@type": "Question",
-      "name": language === "en" ? faq.q.en : faq.q.zhTW,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": language === "en" ? faq.a.en : faq.a.zhTW,
-      },
+      "name": faq.q,
+      "acceptedAnswer": { "@type": "Answer", "text": faq.a },
     })),
   };
 
@@ -1109,6 +1110,23 @@ export default function Home() {
         </div>
       </section>
 
+      {/* FAQ */}
+      <section className="py-14">
+        <div className="container">
+          <h2 className="text-2xl font-bold text-foreground mb-6">
+            {language === "en" ? "Frequently Asked Questions" : language === "zh-CN" ? "常见问题" : language === "ja" ? "よくある質問" : language === "ko" ? "자주 묻는 질문" : language === "th" ? "คำถามที่พบบ่อย" : "常見問題"}
+          </h2>
+          <div className="space-y-4 max-w-3xl">
+            {faqs.map((faq) => (
+              <div key={faq.q} className="border border-border rounded-xl p-5">
+                <h3 className="font-semibold text-foreground mb-2">{faq.q}</h3>
+                <p className="text-muted-foreground text-sm">{faq.a}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* CTA Banner */}
       <section className="py-16 bg-gradient-to-r from-primary to-primary/80">
         <div className="container text-center">
@@ -1147,6 +1165,9 @@ export default function Home() {
                 {language === "en" ? "Tips & Info" : language === "zh-CN" ? "实用资讯" : language === "ja" ? "お役立ち情報" : language === "ko" ? "유용한 정보" : language === "th" ? "ข้อมูลที่เป็นประโยชน์" : "實用資訊"}
               </Link>
               <Link href="/orders" className="hover:text-primary transition-colors">{t.nav.orders}</Link>
+              <Link href="/about" className="hover:text-primary transition-colors">
+                {language === "en" ? "About" : language === "zh-CN" ? "关于我们" : language === "ja" ? "当店について" : language === "ko" ? "소개" : language === "th" ? "เกี่ยวกับเรา" : "關於我們"}
+              </Link>
               <Link href="/privacy" className="hover:text-primary transition-colors">
                 {language === "zh-TW" ? "私隱政策" : language === "zh-CN" ? "隐私政策" : "Privacy"}
               </Link>
