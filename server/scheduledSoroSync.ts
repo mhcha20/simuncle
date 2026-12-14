@@ -31,9 +31,55 @@ async function fetchSoroArticleList(): Promise<SoroArticle[]> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Soro embed fetch failed: ${res.status}`);
   const js = await res.text();
-  const match = js.match(/var SORO_ARTICLES = (\[[\s\S]*?\]);/);
-  if (!match) throw new Error("SORO_ARTICLES not found in embed script");
-  return JSON.parse(match[1]) as SoroArticle[];
+  const list = extractSoroArticles(js);
+  if (!list) {
+    // Soro changed the script format before (2026-12-02). Log a sample, without the token, to see the new one.
+    const sample = js.split(SORO_EMBED_TOKEN || "\u0000").join("<token>").replace(/\s+/g, " ");
+    console.error(`[SoroSync] Unknown embed format (${js.length} chars): ${sample.slice(0, 1500)}`);
+    const keys = [...new Set(js.match(/\b[A-Z][A-Z0-9_]{3,}\b/g) ?? [])].slice(0, 40);
+    console.error(`[SoroSync] Upper-case names in the script: ${keys.join(", ")}`);
+    throw new Error("SORO_ARTICLES not found in embed script");
+  }
+  return list;
+}
+
+/** The article list inside Soro's embed script, in any of the shapes it has used. */
+export function extractSoroArticles(js: string): SoroArticle[] | null {
+  const isList = (v: unknown): v is SoroArticle[] =>
+    Array.isArray(v) && v.every(a => a && typeof a === "object" && "id" in a && "title" in a);
+  const tryParse = (text: string): SoroArticle[] | null => {
+    try {
+      let v: unknown = JSON.parse(text);
+      if (typeof v === "string") v = JSON.parse(v); // JSON.parse("[...]") written as a string literal
+      if (v && typeof v === "object" && !Array.isArray(v) && "articles" in v) v = (v as { articles: unknown }).articles;
+      return isList(v) ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  // Older form: var SORO_ARTICLES = [...];  Also const/let, window.SORO_ARTICLES, or a JSON.parse("...") string.
+  const named = /(?:var|let|const|window\.|self\.|globalThis\.)\s*SORO_ARTICLES\s*=\s*/g;
+  for (const m of js.matchAll(named)) {
+    const rest = js.slice((m.index ?? 0) + m[0].length);
+    const str = rest.match(/^JSON\.parse\((\"(?:[^"\\]|\\.)*\"|'(?:[^'\\]|\\.)*')\)/);
+    if (str) {
+      const literal = str[1].startsWith("'") ? JSON.stringify(str[1].slice(1, -1).replace(/\\'/g, "'")) : str[1];
+      const got = tryParse(literal);
+      if (got) return got;
+    }
+    for (let end = rest.indexOf("]"); end !== -1; end = rest.indexOf("]", end + 1)) {
+      const got = tryParse(rest.slice(0, end + 1));
+      if (got) return got;
+      if (end > 5_000_000) break;
+    }
+    const obj = rest.match(/^\{[\s\S]*?\}(?=\s*;)/);
+    if (obj) {
+      const got = tryParse(obj[0]);
+      if (got) return got;
+    }
+  }
+  // The whole response is JSON (a list, or { articles: [...] }).
+  return tryParse(js.trim());
 }
 
 /**
