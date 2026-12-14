@@ -22,10 +22,11 @@ import {
   buildProductsIndex,
   type PlanRow,
   type Pricing,
+  type SeoLang,
   type SeoPage,
   toHkd,
 } from "./seoContent";
-import { ZH_TW_NAMES } from "./seoNames";
+import { EN_NAMES, ZH_TW_NAMES } from "./seoNames";
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 2000;
@@ -86,11 +87,12 @@ async function homeFromPrices(): Promise<Record<string, number>> {
   return out;
 }
 
-async function build(urlPath: string): Promise<SeoPage | null> {
-  if (urlPath === "/") return buildHome(await homeFromPrices());
-  if (urlPath === "/about") return buildAbout();
-  if (urlPath === "/products") return buildProductsIndex();
-  if (urlPath === "/how-to-install") return buildHowToInstall();
+async function build(urlPath: string, lang: SeoLang): Promise<SeoPage | null> {
+  const names = lang === "en" ? EN_NAMES : ZH_TW_NAMES;
+  if (urlPath === "/") return buildHome(await homeFromPrices(), lang);
+  if (urlPath === "/about") return buildAbout(lang);
+  if (urlPath === "/products") return buildProductsIndex(lang);
+  if (urlPath === "/how-to-install") return buildHowToInstall(lang);
 
   if (urlPath.startsWith("/esim/")) {
     const slug = urlPath.slice("/esim/".length).toLowerCase();
@@ -113,7 +115,7 @@ async function build(urlPath: string): Promise<SeoPage | null> {
     const ordered = config.region
       ? rows
       : [...rows.filter(isSingle), ...rows.filter(p => !isSingle(p))];
-    return buildDestination(slug, ordered, pricing, ZH_TW_NAMES);
+    return buildDestination(slug, ordered, pricing, names, lang);
   }
 
   if (urlPath.startsWith("/products/")) {
@@ -124,23 +126,33 @@ async function build(urlPath: string): Promise<SeoPage | null> {
       getPricing(),
     ]);
     if (!product) return null;
-    return buildProduct(product as unknown as PlanRow, pricing, ZH_TW_NAMES);
+    return buildProduct(product as unknown as PlanRow, pricing, names, lang);
   }
 
   if (urlPath === "/blog") {
     const db = await getDb();
-    if (!db) return buildBlogIndex([]);
+    if (!db) return buildBlogIndex([], lang);
     const rows = await db
       .select({
         slug: articles.slug,
         titleZhTW: articles.titleZhTW,
         excerptZhTW: articles.excerptZhTW,
+        titleEn: articles.titleEn,
+        excerptEn: articles.excerptEn,
       })
       .from(articles)
       .where(eq(articles.status, "published"))
       .orderBy(desc(articles.publishedAt))
       .limit(40);
-    return buildBlogIndex(rows);
+    // An article with no title in this language is left out of this language's list.
+    return buildBlogIndex(
+      rows.map(r => ({
+        slug: r.slug,
+        title: lang === "en" ? r.titleEn : r.titleZhTW,
+        excerpt: lang === "en" ? r.excerptEn : r.excerptZhTW,
+      })),
+      lang
+    );
   }
 
   if (urlPath.startsWith("/blog/")) {
@@ -154,6 +166,9 @@ async function build(urlPath: string): Promise<SeoPage | null> {
         titleZhTW: articles.titleZhTW,
         excerptZhTW: articles.excerptZhTW,
         contentZhTW: articles.contentZhTW,
+        titleEn: articles.titleEn,
+        excerptEn: articles.excerptEn,
+        contentEn: articles.contentEn,
         coverImage: articles.coverImage,
         publishedAt: articles.publishedAt,
         updatedAt: articles.updatedAt,
@@ -163,10 +178,21 @@ async function build(urlPath: string): Promise<SeoPage | null> {
       .limit(1);
     const a = rows[0];
     if (!a || a.status !== "published") return null;
-    return buildArticle({
-      ...a,
-      contentHtml: await articleHtml(a.contentZhTW),
-    });
+    const en = lang === "en";
+    return buildArticle(
+      {
+        slug: a.slug,
+        title: en ? a.titleEn : a.titleZhTW,
+        excerpt: en ? a.excerptEn : a.excerptZhTW,
+        contentHtml: await articleHtml(en ? a.contentEn : a.contentZhTW),
+        coverImage: a.coverImage,
+        publishedAt: a.publishedAt,
+        updatedAt: a.updatedAt,
+        // Only point to the other language when the article was written or translated in it.
+        hasAlternate: Boolean(en ? a.titleZhTW : a.titleEn),
+      },
+      lang
+    );
   }
 
   // Cart, orders, login, admin and anything else: nothing to add.
@@ -174,8 +200,12 @@ async function build(urlPath: string): Promise<SeoPage | null> {
 }
 
 /** Text and structured data for a public page, or null when there is nothing to add. */
-export async function getSeoPage(urlPath: string): Promise<SeoPage | null> {
-  const key = urlPath.length > 1 ? urlPath.replace(/\/+$/, "") : urlPath;
+export async function getSeoPage(
+  urlPath: string,
+  lang: SeoLang = "zh-TW"
+): Promise<SeoPage | null> {
+  const path = urlPath.length > 1 ? urlPath.replace(/\/+$/, "") : urlPath;
+  const key = `${lang} ${path}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.page;
 
@@ -184,7 +214,7 @@ export async function getSeoPage(urlPath: string): Promise<SeoPage | null> {
     const timeout = new Promise<"timeout">(resolve => {
       timer = setTimeout(() => resolve("timeout"), DB_TIMEOUT_MS);
     });
-    const result = await Promise.race([build(key), timeout]);
+    const result = await Promise.race([build(path, lang), timeout]);
     if (result === "timeout") {
       console.warn(
         `[SEO] page content for ${key} took over ${DB_TIMEOUT_MS}ms, sending the plain page`

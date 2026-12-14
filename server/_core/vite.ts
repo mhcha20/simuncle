@@ -5,7 +5,7 @@ import { nanoid } from "nanoid";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
-import { injectSeoPage } from "../seoContent";
+import { injectSeoPage, isSeoLang } from "../seoContent";
 import { getSeoPage } from "../seoPage";
 
 const BASE_URL = "https://simuncle.com";
@@ -316,11 +316,13 @@ export function serveStatic(app: Express) {
       // run JavaScript (most AI crawlers) can read plans, prices, FAQs and articles.
       // On any problem the plain page is sent, exactly as before.
       try {
-        // The text is Traditional Chinese. A request for another language (?lang=en, as the
-        // sitemap's per-language links use) gets the plain page, which the app then shows in
-        // that language, so a crawler is never handed text in the wrong language.
-        const lang = typeof req.query.lang === "string" ? req.query.lang : "zh-TW";
-        const seoPage = lang === "zh-TW" ? await getSeoPage(url) : null;
+        // Traditional Chinese at the plain address, English at ?lang=en. Any other language
+        // (the sitemap's per-language links use ?lang=ja and so on) gets the plain page, which
+        // the app then shows in that language, so a crawler is never handed the wrong language.
+        const asked = typeof req.query.lang === "string" ? req.query.lang : "zh-TW";
+        const seoPage = isSeoLang(asked) ? await getSeoPage(url, asked) : null;
+        // The English version has its own title, description and address.
+        if (seoPage?.meta) html = injectPageMeta(html, seoPage.meta, `${url}?lang=en`);
         if (seoPage) html = injectSeoPage(html, seoPage);
       } catch (e) {
         console.error("[SEO] page content skipped:", (e as Error).message);

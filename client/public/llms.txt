@@ -35,6 +35,8 @@ Compatible devices include iPhone XS and later, Samsung Galaxy S20 and later, Go
 
 ## Key Pages
 
+Pages are in Traditional Chinese by default. Add `?lang=en` to any address below for the English version, for example https://simuncle.com/esim/japan?lang=en.
+
 - Homepage: https://simuncle.com
 - All eSIM Plans: https://simuncle.com/products
 - Japan eSIM: https://simuncle.com/esim/japan

@@ -22,7 +22,7 @@ const japan7: PlanRow = {
   dataUnit: "GB",
   countries: [{ id: "JP", name: "Japan" }],
 };
-const SHELL = `<html><head><title>t</title>\n  </head><body><div id="root"></div></body></html>`;
+const SHELL = `<html lang="zh-TW"><head><title>t</title>\n  </head><body><div id="root"></div></body></html>`;
 
 describe("server-written page content", () => {
   it("prices plans with the same sum as checkout", () => {
@@ -186,7 +186,7 @@ describe("server-written page content", () => {
   it("an article links to the destinations its title names", () => {
     const page = buildArticle({
       slug: "a",
-      titleZhTW: "日本旅遊上網攻略",
+      title: "日本旅遊上網攻略",
       contentHtml: "<p>內文</p>",
     });
     expect(page!.bodyHtml).toContain('href="/esim/japan"');
@@ -195,6 +195,82 @@ describe("server-written page content", () => {
   });
 
   it("leaves the shell alone when there is nothing to add", () => {
-    expect(injectSeoPage(SHELL, { jsonLd: [], bodyHtml: "" })).toBe(SHELL);
+    const empty = {
+      lang: "zh-TW" as const,
+      path: "/cart",
+      jsonLd: [],
+      bodyHtml: "",
+      hasAlternate: false,
+    };
+    expect(injectSeoPage(SHELL, empty)).toBe(SHELL);
+  });
+
+  it("English pages are English throughout and keep the reader in English", () => {
+    const namer: Namer = {
+      plan: () => "Japan 7 Days 5GB",
+      country: () => "Japan",
+    };
+    const page = buildDestination("japan", [japan7], pricing, namer, "en")!;
+    expect(page.bodyHtml).toContain("Japan eSIM plans and prices (HKD)");
+    expect(page.bodyHtml).toContain("From HK$35.");
+    expect(page.bodyHtml).toContain('href="/products/JP-7D-5GB?lang=en"');
+    expect(page.bodyHtml).toContain("5GB · 7 days · HK$35");
+    expect(page.bodyHtml).toContain("How do I activate my Japan eSIM?");
+    // No Chinese text except the link back to the Chinese page.
+    expect(page.bodyHtml.replace("繁體中文", "")).not.toMatch(
+      /[\u4e00-\u9fff]/
+    );
+    expect(page.meta!.title).toContain("Japan");
+    const home = buildHome({ japan: 13 }, "en");
+    expect(home.bodyHtml).toContain(
+      '<a href="/esim/japan?lang=en">Japan eSIM</a>: from HK$13'
+    );
+    expect(home.bodyHtml).toContain(
+      '<a href="/esim/asia?lang=en">Asia eSIM</a>'
+    );
+    expect(home.bodyHtml.replace("繁體中文", "")).not.toMatch(
+      /[\u4e00-\u9fff]/
+    );
+    expect(buildAbout("en").bodyHtml).toContain("not refundable once issued");
+  });
+
+  it("the English version declares its language, and both versions point at each other", () => {
+    const en = injectSeoPage(SHELL, buildAbout("en"));
+    expect(en).toContain('<html lang="en"');
+    expect(en).toContain(
+      '<link rel="alternate" hreflang="zh-Hant" href="https://simuncle.com/about" />'
+    );
+    expect(en).toContain(
+      '<link rel="alternate" hreflang="en" href="https://simuncle.com/about?lang=en" />'
+    );
+    expect(en).toContain('<a href="/about" hreflang="zh-TW">繁體中文</a>');
+    const zh = injectSeoPage(SHELL, buildHome());
+    expect(zh).toContain('<html lang="zh-TW"');
+    expect(zh).toContain('hreflang="en" href="https://simuncle.com/?lang=en"');
+    expect(zh).toContain('<a href="/?lang=en" hreflang="en">English</a>');
+  });
+
+  it("an article in one language only does not advertise the other", () => {
+    const only = buildArticle({
+      slug: "a",
+      title: "日本旅遊上網攻略",
+      contentHtml: "<p>內文</p>",
+    })!;
+    const html = injectSeoPage(SHELL, only);
+    expect(html).not.toContain('rel="alternate"');
+    expect(html).not.toContain(">English</a>");
+    const both = buildArticle(
+      { slug: "a", title: "UK and Japan travel data", hasAlternate: true },
+      "en"
+    )!;
+    expect(injectSeoPage(SHELL, both)).toContain('hreflang="zh-Hant"');
+    expect(both.bodyHtml).toContain('href="/esim/japan?lang=en"');
+    expect(both.bodyHtml).toContain('href="/esim/uk?lang=en"');
+    // "Ukraine" must not be read as "UK"
+    const ukraine = buildArticle(
+      { slug: "b", title: "Ukraine travel data" },
+      "en"
+    )!;
+    expect(ukraine.bodyHtml).not.toContain("/esim/uk");
   });
 });

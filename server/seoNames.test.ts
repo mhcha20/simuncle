@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ZH_TW_NAMES } from "./seoNames";
+import { EN_NAMES, ZH_TW_NAMES } from "./seoNames";
 
 describe("plan and country names in server-written content", () => {
   it("gives a supplier plan the same short Chinese name the pages show", () => {
@@ -22,5 +22,20 @@ describe("plan and country names in server-written content", () => {
     expect(ZH_TW_NAMES.country({ id: "ZZ", name: "Atlantis" })).toBe(
       "Atlantis"
     );
+  });
+
+  it("names plans and countries in English for the English pages", () => {
+    const name = EN_NAMES.plan({
+      productId: "tgt_X",
+      name: "Japan 5GB (7 Days)",
+      price: "3.5",
+      validityDays: 7,
+      dataAmount: "5.000",
+      dataUnit: "GB",
+      countries: [{ id: "JP", name: "Japan" }],
+    });
+    expect(name).toContain("Japan");
+    expect(name).not.toMatch(/[\u4e00-\u9fff]/);
+    expect(EN_NAMES.country({ id: "KR", name: "Korea" })).toBe("South Korea");
   });
 });

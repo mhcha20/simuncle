@@ -278,6 +278,17 @@ interface PageSEOProps extends SEOProps {
 }
 
 /**
+ * A page opened in a named language (?lang=en) is its own page to search engines, so its
+ * canonical address keeps the language; otherwise the English version the server sends
+ * (server/seoContent.ts) would be folded into the Chinese one.
+ */
+function canonicalFor(path: string): string {
+  const lang = new URLSearchParams(window.location.search).get("lang");
+  const named = lang === "zh-CN" || lang === "en" || lang === "ja" || lang === "ko" || lang === "th";
+  return named ? `${BASE_URL}${path || "/"}?lang=${lang}` : `${BASE_URL}${path}`;
+}
+
+/**
  * The server writes structured data into the HTML for crawlers that do not run
  * JavaScript (server/seoContent.ts). Once this page adds its own, remove the
  * server's copy so search engines do not see each item twice.
@@ -296,7 +307,7 @@ export function PageSEO({ page, path = "", jsonLd, ogImage }: PageSEOProps) {
   const langKey = (["zh-TW", "zh-CN", "en", "ja", "ko", "th"] as const).includes(language as "zh-TW" | "zh-CN" | "en" | "ja" | "ko" | "th") ? language as "zh-TW" | "zh-CN" | "en" | "ja" | "ko" | "th" : "en";
   const pageContent = SEO_CONTENT[page] as Record<string, { title: string; description: string; keywords: string[] }>;
   const content = pageContent[langKey] ?? pageContent["en"];
-  const canonicalUrl = `${BASE_URL}${path}`;
+  const canonicalUrl = canonicalFor(path);
   const image = ogImage || DEFAULT_OG_IMAGE;
 
   const allKeywords = [
@@ -381,7 +392,7 @@ export function CustomSEO({
   const { language } = useLanguage();
   useDropServerJsonLd(!!jsonLd);
   const fullTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME;
-  const canonicalUrl = `${BASE_URL}${path}`;
+  const canonicalUrl = canonicalFor(path);
   const image = ogImage || DEFAULT_OG_IMAGE;
   // Truncate description to ≤158 chars to avoid SE Ranking "description too long" warning
   const safeDescription = description ? truncate(description, 158) : undefined;
