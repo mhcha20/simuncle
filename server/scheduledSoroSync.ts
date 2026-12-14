@@ -60,8 +60,9 @@ export function extractSoroArticles(js: string): SoroArticle[] | null {
       return null;
     }
   };
-  // Older form: var SORO_ARTICLES = [...];  Also const/let, window.SORO_ARTICLES, or a JSON.parse("...") string.
-  const named = /(?:var|let|const|window\.|self\.|globalThis\.)\s*SORO_ARTICLES\s*=\s*/g;
+  // Older form: var SORO_ARTICLES = [...];  Since 2026-12-02: var SORO_FIRST_PAGE = {"page":1,"totalPages":4,"articles":[...]};
+  // (newest first, so page 1 holds everything not synced yet). Also const/let, window., or a JSON.parse("...") string.
+  const named = /(?:var|let|const|window\.|self\.|globalThis\.)\s*SORO_(?:ARTICLES|FIRST_PAGE|PAGE|DATA)\s*=\s*/g;
   for (const m of js.matchAll(named)) {
     const rest = js.slice((m.index ?? 0) + m[0].length);
     const str = rest.match(/^JSON\.parse\((\"(?:[^"\\]|\\.)*\"|'(?:[^'\\]|\\.)*')\)/);
@@ -70,14 +71,10 @@ export function extractSoroArticles(js: string): SoroArticle[] | null {
       const got = tryParse(literal);
       if (got) return got;
     }
-    for (let end = rest.indexOf("]"); end !== -1; end = rest.indexOf("]", end + 1)) {
+    const close = rest.startsWith("[") ? "]" : rest.startsWith("{") ? "}" : "";
+    if (!close) continue;
+    for (let end = rest.indexOf(close); end !== -1 && end < 5_000_000; end = rest.indexOf(close, end + 1)) {
       const got = tryParse(rest.slice(0, end + 1));
-      if (got) return got;
-      if (end > 5_000_000) break;
-    }
-    const obj = rest.match(/^\{[\s\S]*?\}(?=\s*;)/);
-    if (obj) {
-      const got = tryParse(obj[0]);
       if (got) return got;
     }
   }

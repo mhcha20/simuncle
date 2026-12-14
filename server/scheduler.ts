@@ -6,7 +6,8 @@
 // fire every job). SCHEDULER_JOBS=name1,name2 runs only those jobs (unset = all).
 // DISABLE_SCHEDULER=1 turns it off, e.g. when an external
 // cron service calls the endpoints instead. Times are UTC. A run missed while the
-// server was down is not made up; the next scheduled run picks up.
+// server was down is not made up; the next scheduled run picks up. Jobs marked runOnStart also
+// run once two minutes after start (Soro sync, which is safe to repeat: it skips synced articles).
 
 import { randomBytes } from "node:crypto";
 import { ENV } from "./_core/env";
@@ -17,6 +18,8 @@ export type ScheduledJob = {
   /** 5-field cron in UTC: minute hour day-of-month month day-of-week. Supports *, *\/n, a-b, a,b,c. */
   cron: string;
   path: string;
+  /** Also run once a couple of minutes after the server starts, to catch up on runs missed while it was down or broken. */
+  runOnStart?: boolean;
 };
 
 // UTC. HKT = UTC+8.
@@ -25,7 +28,7 @@ export const JOBS: ScheduledJob[] = [
   { name: "email-retry", cron: "*/15 * * * *", path: "/api/scheduled/email-retry" },
   { name: "pending-reminder", cron: "0 */6 * * *", path: "/api/scheduled/pending-reminder" },
   { name: "low-usage-alert", cron: "30 */6 * * *", path: "/api/scheduled/low-usage-alert" },
-  { name: "sync-soro-articles", cron: "15 */6 * * *", path: "/api/scheduled/sync-soro-articles" },
+  { name: "sync-soro-articles", cron: "15 */6 * * *", path: "/api/scheduled/sync-soro-articles", runOnStart: true },
   { name: "update-exchange-rates", cron: "30 0 * * *", path: "/api/scheduled/update-exchange-rates" },
   { name: "sync-products", cron: "0 1 * * 1", path: "/api/scheduled/sync-products" },
   { name: "sync-tgt-products", cron: "30 1 * * 1", path: "/api/scheduled/sync-tgt-products" },
@@ -118,7 +121,13 @@ export function startScheduler(port: number, jobs: ScheduledJob[] = JOBS): () =>
     lastMinute = nowMinute;
   }, 15_000);
   timer.unref();
+  const onStart = jobs.filter(j => j.runOnStart);
+  const startTimer = setTimeout(() => onStart.forEach(job => void fire(baseUrl, secret, job)), 2 * 60_000);
+  startTimer.unref();
 
   console.log(`[Scheduler] Started with ${jobs.length} jobs (UTC)`);
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    clearTimeout(startTimer);
+  };
 }

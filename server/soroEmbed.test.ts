@@ -14,6 +14,10 @@ describe("extractSoroArticles", () => {
   it("reads a JSON.parse string literal", () => {
     expect(extractSoroArticles(`var SORO_ARTICLES = JSON.parse(${JSON.stringify(JSON.stringify(a))});`)).toEqual(a);
   });
+  it("reads the paged form used since 2026-12-02", () => {
+    const js = `(function () { 'use strict'; var SORO_BLOG_TITLE = "simuncle.com"; var SORO_FIRST_PAGE = ${JSON.stringify({ page: 1, totalPages: 4, articles: a })}; var SORO_API_BASE = "x";`;
+    expect(extractSoroArticles(js)).toEqual(a);
+  });
   it("reads a plain JSON response", () => {
     expect(extractSoroArticles(JSON.stringify({ articles: a }))).toEqual(a);
   });
