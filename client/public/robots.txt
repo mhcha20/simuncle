@@ -1,4 +1,4 @@
-# robots.txt for SIM uncle (www.simuncle.com)
+# robots.txt for SIM uncle (simuncle.com)
 # https://www.robotstxt.org/
 
 User-agent: *
@@ -13,7 +13,7 @@ Disallow: /checkout/
 Disallow: /api/
 
 # Sitemap location
-Sitemap: https://www.simuncle.com/sitemap.xml
+Sitemap: https://simuncle.com/sitemap.xml
 
 # AI language model reference
 # https://simuncle.com/llms.txt

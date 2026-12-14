@@ -33,3 +33,4 @@ React 19＋Vite＋Tailwind 4、Express＋tRPC 11、Drizzle＋MySQL、Stripe、Re
 - 10-03：文章 AI 翻譯（伺服器背景＋進度）、Vizlync 下架同步、同步紀錄分開。
 - 10-30–11-01：產品同步改每週一、低用量提醒包 TGT、favicon、細 bundle、品牌色（藍 #0b6bbd／橙 #ea622a）、手機 UX、目的地相片、短計劃名、安裝教學圖搬入網站。
 - 11-03–11-04：搜尋逐字、大數據計劃行、AI 用 output_config.format、Grok、補譯最新文章。
+- 12-14：**俾 AI 爬蟲睇得到內容**。伺服器喺送出嘅 HTML 入面直接寫埋頁面文字同 JSON-LD（主頁、`/products`、`/esim/*`、`/products/*`、`/blog`、`/blog/*`、`/how-to-install`），因為大部分 AI 爬蟲唔行 JavaScript，以前只見到空殼。`server/seoContent.ts` 砌文字（純函數，有測試），`server/seoPage.ts` 攞資料（10 分鐘快取、2 秒超時、出錯就照舊送空殼）。目的地資料搬去 `shared/destinations.ts`、主頁 FAQ 搬去 `shared/siteFacts.ts`，前後端共用。React 載入後會取代 `#root` 入面嘅文字，並移除伺服器嗰份 JSON-LD（`data-ssr-jsonld`），避免重複。robots.txt 嘅 sitemap 改返無 www。

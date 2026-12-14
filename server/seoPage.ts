@@ -1,0 +1,168 @@
+/**
+ * Fetches what a public page needs and hands it to server/seoContent.ts, which builds
+ * the text and structured data written into the HTML (see that file for why).
+ *
+ * Rules this file keeps:
+ * - It must never break a page. Any error, a slow database, or an unknown route
+ *   gives null, and the caller sends the plain HTML shell as before.
+ * - It must not load the database on every crawler hit: results are kept for 10 minutes.
+ */
+import { desc, eq } from "drizzle-orm";
+import { articles } from "../drizzle/schema";
+import { DEST_MAP } from "../shared/destinations";
+import { getDb, getProductById, getProducts, getSetting } from "./db";
+import {
+  buildArticle,
+  buildBlogIndex,
+  buildDestination,
+  buildHome,
+  buildHowToInstall,
+  buildProduct,
+  buildProductsIndex,
+  type PlanRow,
+  type Pricing,
+  type SeoPage,
+} from "./seoContent";
+
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 2000;
+const DB_TIMEOUT_MS = 2000;
+
+const cache = new Map<string, { at: number; page: SeoPage | null }>();
+
+async function getPricing(): Promise<Pricing> {
+  const [markup, rate] = await Promise.all([
+    getSetting("markup_percentage"),
+    getSetting("hkd_rate"),
+  ]);
+  // Same defaults as checkout (server/routers.ts)
+  return {
+    markupPct: markup ? parseFloat(markup) : 0,
+    hkdRate: rate ? parseFloat(rate) : 7.8,
+  };
+}
+
+/** Stored article text is HTML, or Markdown for some imported articles — same test the page uses. */
+async function articleHtml(raw: string | null | undefined): Promise<string> {
+  if (!raw) return "";
+  if (raw.includes("##") || raw.includes("**") || raw.includes("\n\n")) {
+    const { marked } = await import("marked");
+    return String(await marked.parse(raw));
+  }
+  return raw;
+}
+
+async function build(urlPath: string): Promise<SeoPage | null> {
+  if (urlPath === "/") return buildHome();
+  if (urlPath === "/products") return buildProductsIndex();
+  if (urlPath === "/how-to-install") return buildHowToInstall();
+
+  if (urlPath.startsWith("/esim/")) {
+    const slug = urlPath.slice("/esim/".length).toLowerCase();
+    const config = DEST_MAP[slug];
+    if (!config) return null;
+    // Same query and ordering as the page: cheapest first, single-country plans ahead on country pages.
+    const [{ products }, pricing] = await Promise.all([
+      getProducts({
+        region: config.region,
+        search: config.searchQuery,
+        limit: 50,
+        offset: 0,
+        sortBy: "price_asc",
+      }),
+      getPricing(),
+    ]);
+    const rows = products as unknown as PlanRow[];
+    const isSingle = (p: PlanRow) =>
+      Array.isArray(p.countries) && p.countries.length === 1;
+    const ordered = config.region
+      ? rows
+      : [...rows.filter(isSingle), ...rows.filter(p => !isSingle(p))];
+    return buildDestination(slug, ordered, pricing);
+  }
+
+  if (urlPath.startsWith("/products/")) {
+    const slug = decodeURIComponent(urlPath.slice("/products/".length)).trim();
+    if (!slug) return null;
+    const [product, pricing] = await Promise.all([
+      getProductById(slug),
+      getPricing(),
+    ]);
+    if (!product) return null;
+    return buildProduct(product as unknown as PlanRow, pricing);
+  }
+
+  if (urlPath === "/blog") {
+    const db = await getDb();
+    if (!db) return buildBlogIndex([]);
+    const rows = await db
+      .select({
+        slug: articles.slug,
+        titleZhTW: articles.titleZhTW,
+        excerptZhTW: articles.excerptZhTW,
+      })
+      .from(articles)
+      .where(eq(articles.status, "published"))
+      .orderBy(desc(articles.publishedAt))
+      .limit(40);
+    return buildBlogIndex(rows);
+  }
+
+  if (urlPath.startsWith("/blog/")) {
+    const slug = decodeURIComponent(urlPath.slice("/blog/".length)).trim();
+    const db = await getDb();
+    if (!slug || !db) return null;
+    const rows = await db
+      .select({
+        slug: articles.slug,
+        status: articles.status,
+        titleZhTW: articles.titleZhTW,
+        excerptZhTW: articles.excerptZhTW,
+        contentZhTW: articles.contentZhTW,
+        coverImage: articles.coverImage,
+        publishedAt: articles.publishedAt,
+        updatedAt: articles.updatedAt,
+      })
+      .from(articles)
+      .where(eq(articles.slug, slug))
+      .limit(1);
+    const a = rows[0];
+    if (!a || a.status !== "published") return null;
+    return buildArticle({
+      ...a,
+      contentHtml: await articleHtml(a.contentZhTW),
+    });
+  }
+
+  // Cart, orders, login, admin and anything else: nothing to add.
+  return null;
+}
+
+/** Text and structured data for a public page, or null when there is nothing to add. */
+export async function getSeoPage(urlPath: string): Promise<SeoPage | null> {
+  const key = urlPath.length > 1 ? urlPath.replace(/\/+$/, "") : urlPath;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.page;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<"timeout">(resolve => {
+      timer = setTimeout(() => resolve("timeout"), DB_TIMEOUT_MS);
+    });
+    const result = await Promise.race([build(key), timeout]);
+    if (result === "timeout") {
+      console.warn(
+        `[SEO] page content for ${key} took over ${DB_TIMEOUT_MS}ms, sending the plain page`
+      );
+      return null;
+    }
+    if (cache.size >= CACHE_MAX_ENTRIES) cache.clear();
+    cache.set(key, { at: Date.now(), page: result });
+    return result;
+  } catch (e) {
+    console.error("[SEO] getSeoPage error:", (e as Error).message);
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}

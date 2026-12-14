@@ -1,4 +1,5 @@
 import { useLanguage } from "@/contexts/LanguageContext";
+import { HOME_FAQS } from "@shared/siteFacts";
 import { BIG_DATA_MIN_GB, BIG_DATA_SUBTITLE, BIG_DATA_TITLE, pickBigDataPlans } from "@/lib/bigDataPlans";
 import { dataFromName, shortPlanName, unlimitedDailyFromName } from "@/lib/planName";
 import { trackSearch } from "@/lib/gtm";
@@ -633,61 +634,18 @@ export default function Home() {
     ]
   };
 
+  // Same questions the server writes into the HTML it sends (server/seoContent.ts)
   const faqJsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    "mainEntity": [
-      {
-        "@type": "Question",
-        "name": language === "en" ? "What is an eSIM?" : "eSIM 係咩嚟？",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": language === "en"
-            ? "An eSIM (embedded SIM) is a digital SIM card built into your device. Instead of a physical SIM card, you scan a QR code to activate a data plan instantly — no SIM swap needed."
-            : "eSIM（嵌入式 SIM）係內置於裝置的數碼 SIM 卡。你只需掃描 QR Code 即可即時啟用數據方案，無需換 SIM 卡。"
-        }
+    "mainEntity": HOME_FAQS.map((faq) => ({
+      "@type": "Question",
+      "name": language === "en" ? faq.q.en : faq.q.zhTW,
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": language === "en" ? faq.a.en : faq.a.zhTW,
       },
-      {
-        "@type": "Question",
-        "name": language === "en" ? "How do I activate my eSIM?" : "點樣啟用 eSIM？",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": language === "en"
-            ? "After purchase, you will receive a QR code by email. Go to your phone Settings > Mobile Data > Add eSIM, then scan the QR code. Your eSIM will be activated instantly."
-            : "購買後，你會收到一封包含 QR Code 的電郵。前往手機設定 > 流動數據 > 新增 eSIM，掃描 QR Code 即可即時啟用。"
-        }
-      },
-      {
-        "@type": "Question",
-        "name": language === "en" ? "Which devices support eSIM?" : "哪些裝置支援 eSIM？",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": language === "en"
-            ? "Most modern smartphones support eSIM, including iPhone XS and later, Samsung Galaxy S20 and later, Google Pixel 3 and later, and many other Android devices."
-            : "大多數現代智能手機支援 eSIM，包括 iPhone XS 及以後型號、Samsung Galaxy S20 及以後、Google Pixel 3 及以後。"
-        }
-      },
-      {
-        "@type": "Question",
-        "name": language === "en" ? "How many countries does SIM uncle cover?" : "SIM uncle 覆蓋幾多個國家？",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": language === "en"
-            ? "SIM uncle offers eSIM plans for 200+ countries and regions worldwide, including Japan, South Korea, Europe, USA, Thailand, Singapore, Australia, and more."
-            : "SIM uncle 提供覆蓋全球 200+ 個國家及地區的 eSIM 方案，包括日本、韓國、歐洲、美國、泰國、新加坡、澳洲等。"
-        }
-      },
-      {
-        "@type": "Question",
-        "name": language === "en" ? "Can I use eSIM and my local SIM at the same time?" : "可以同時使用 eSIM 和本地 SIM 卡嗎？",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": language === "en"
-            ? "Yes! Most dual-SIM devices let you use your local SIM for calls and SMS while using the eSIM for data abroad. This way you never miss calls from home."
-            : "可以！大多數雙 SIM 裝置讓你同時使用本地 SIM 卡接聽電話和短訊，同時使用 eSIM 在海外上網。"
-        }
-      }
-    ]
+    })),
   };
 
   return (

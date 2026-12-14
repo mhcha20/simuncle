@@ -5,6 +5,8 @@ import { nanoid } from "nanoid";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
+import { injectSeoPage } from "../seoContent";
+import { getSeoPage } from "../seoPage";
 
 const BASE_URL = "https://simuncle.com";
 
@@ -301,6 +303,16 @@ export function serveStatic(app: Express) {
 
       // Inject per-page title, description, canonical, og:url, og:title, og:description, H1
       html = injectPageMeta(html, meta, url);
+
+      // Write the page's text and structured data into the HTML, so crawlers that do not
+      // run JavaScript (most AI crawlers) can read plans, prices, FAQs and articles.
+      // On any problem the plain page is sent, exactly as before.
+      try {
+        const seoPage = await getSeoPage(url);
+        if (seoPage) html = injectSeoPage(html, seoPage);
+      } catch (e) {
+        console.error("[SEO] page content skipped:", (e as Error).message);
+      }
 
       // For social crawlers, also inject extra OG image meta tags
       if (isCrawler) {

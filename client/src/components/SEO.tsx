@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Helmet } from "react-helmet-async";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -276,9 +277,22 @@ interface PageSEOProps extends SEOProps {
   page: PageKey;
 }
 
+/**
+ * The server writes structured data into the HTML for crawlers that do not run
+ * JavaScript (server/seoContent.ts). Once this page adds its own, remove the
+ * server's copy so search engines do not see each item twice.
+ */
+function useDropServerJsonLd(hasOwnJsonLd: boolean) {
+  useEffect(() => {
+    if (!hasOwnJsonLd) return;
+    document.querySelectorAll("script[data-ssr-jsonld]").forEach((el) => el.remove());
+  }, [hasOwnJsonLd]);
+}
+
 /** Full page SEO component with per-page, per-language content */
 export function PageSEO({ page, path = "", jsonLd, ogImage }: PageSEOProps) {
   const { language } = useLanguage();
+  useDropServerJsonLd(!!jsonLd);
   const langKey = (["zh-TW", "zh-CN", "en", "ja", "ko", "th"] as const).includes(language as "zh-TW" | "zh-CN" | "en" | "ja" | "ko" | "th") ? language as "zh-TW" | "zh-CN" | "en" | "ja" | "ko" | "th" : "en";
   const pageContent = SEO_CONTENT[page] as Record<string, { title: string; description: string; keywords: string[] }>;
   const content = pageContent[langKey] ?? pageContent["en"];
@@ -365,6 +379,7 @@ export function CustomSEO({
   jsonLd,
 }: SEOProps) {
   const { language } = useLanguage();
+  useDropServerJsonLd(!!jsonLd);
   const fullTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME;
   const canonicalUrl = `${BASE_URL}${path}`;
   const image = ogImage || DEFAULT_OG_IMAGE;
