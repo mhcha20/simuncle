@@ -657,7 +657,7 @@ export default function Home() {
         {/* Full-width background image */}
         <div className="absolute inset-0">
           <img
-            src="/manus-storage/hero-banner-bg_ada89b8e.webp"
+            src="/img/hero-1920.webp"
             alt="Global eSIM connectivity — traveller using smartphone with world map network overlay"
             width={1920}
             height={1080}

@@ -37,12 +37,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Preload splash logo (shown immediately on first visit, blocks FCP) -->
     <link rel="preload" as="image" fetchpriority="high"
-          href="/manus-storage/simuncle-logo-new_0fbd503a.webp"
+          href="/img/splash-logo-520.webp"
           type="image/webp" />
     <!-- Preload LCP hero banner image (above-the-fold, critical for FCP/LCP) -->
-    <!-- Served via /manus-storage/ proxy with Cache-Control: public, max-age=86400 -->
     <link rel="preload" as="image" fetchpriority="high"
-          href="/manus-storage/hero-banner-bg_ada89b8e.webp"
+          href="/img/hero-1920.webp"
           type="image/webp" />
     <!-- Non-blocking font load: preload + media=print trick avoids render-blocking -->
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" />
@@ -114,7 +113,7 @@
       <!-- ===== 中心 Logo ===== -->
       <div id="sp-center">
         <picture>
-          <source srcset="/manus-storage/simuncle-logo-new_0fbd503a.webp" type="image/webp" />
+          <source srcset="/img/splash-logo-520.webp" type="image/webp" />
           <img id="sp-logo-img" src="/manus-storage/simuncle-logo-new_76bd1cb0.png" alt="SIM uncle eSIM" />
         </picture>
         <div id="sp-spinner"></div>
@@ -182,19 +181,29 @@
         document.head.appendChild(s);
       })();
     </script>
-    <!-- Google Tag Manager (deferred to avoid blocking FCP) -->
-    <script defer>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-N4C2SQF6');</script>
-    <!-- Google tag (gtag.js) -->
-    <script defer src="https://www.googletagmanager.com/gtag/js?id=AW-18236820850"></script>
-    <script defer>
+    <!-- Google Tag Manager + Google Ads tag. Loaded after the page has finished loading (or on the first
+         tap/scroll/key, whichever comes first) so they don't hold up the first screen. Events pushed to
+         dataLayer before then are queued and sent once the tags load. -->
+    <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
       gtag('config', 'AW-18236820850');
+      dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
+      (function () {
+        var done = false;
+        function add(src) { var s = document.createElement('script'); s.async = true; s.src = src; document.head.appendChild(s); }
+        function loadTags() {
+          if (done) return; done = true;
+          add('https://www.googletagmanager.com/gtm.js?id=GTM-N4C2SQF6');
+          add('https://www.googletagmanager.com/gtag/js?id=AW-18236820850');
+        }
+        ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(function (e) {
+          window.addEventListener(e, loadTags, { once: true, passive: true });
+        });
+        function later() { setTimeout(loadTags, 2500); }
+        if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
+      })();
     </script>
   </body>
 
