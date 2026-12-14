@@ -376,9 +376,21 @@ export function buildDestination(
   const shown = plans.slice(0, 9);
   const path = `/esim/${slug}`;
 
-  // Cheapest of everything found, not only of the nine listed
-  const prices = plans.map(p => toHkd(p.price, pricing)).filter(n => n > 0);
-  const fromPrice = prices.length > 0 ? Math.min(...prices) : 0;
+  // Cheapest of everything found, not only of the nine listed. On a country page the
+  // nine are single-country plans first, so a cheaper plan left out of them covers
+  // several countries; it is added to the list so the "from" price is one the reader can find.
+  let cheapest: PlanRow | undefined;
+  for (const p of plans) {
+    const price = toHkd(p.price, pricing);
+    if (price > 0 && (!cheapest || price < toHkd(cheapest.price, pricing))) {
+      cheapest = p;
+    }
+  }
+  const fromPrice = cheapest ? toHkd(cheapest.price, pricing) : 0;
+  const cheapestExtra =
+    cheapest && !shown.includes(cheapest)
+      ? planLine(cheapest, pricing, namer).replace("</li>", "（多國方案）</li>")
+      : "";
 
   const body = wrap(
     `<h2>${esc(title)}</h2>` +
@@ -389,7 +401,7 @@ export function buildDestination(
       (shown.length > 0
         ? `<h2>${esc(destShortName(d))} eSIM 方案及價錢（港幣）</h2>` +
           (fromPrice > 0 ? `<p>由 HK$${fromPrice} 起。</p>` : "") +
-          `<ul>${shown.map(p => planLine(p, pricing, namer)).join("")}</ul>`
+          `<ul>${shown.map(p => planLine(p, pricing, namer)).join("")}${cheapestExtra}</ul>`
         : "") +
       faqHtml(faqs)
   );

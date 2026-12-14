@@ -133,7 +133,7 @@ describe("server-written page content", () => {
     expect(custom.bodyHtml).toContain("<h2>東京特選</h2>");
   });
 
-  it("quotes the cheapest plan found, even when it is not among the nine listed", () => {
+  it("lists the cheapest plan when it is not among the nine, so the 'from' price can be found", () => {
     const dear = Array.from({ length: 9 }, (_, i) => ({
       ...japan7,
       productId: `tgt_D${i}`,
@@ -146,7 +146,12 @@ describe("server-written page content", () => {
     );
     // 1 USD + 30% = 1.3, x 7.8 = 10.14 -> HK$10
     expect(page!.bodyHtml).toContain("由 HK$10 起");
-    expect(page!.bodyHtml).not.toContain("tgt_CHEAP");
+    expect(page!.bodyHtml).toContain('href="/products/CHEAP"');
+    expect(page!.bodyHtml).toContain("HK$10（多國方案）</li>");
+    // ...and it is not repeated when it is already one of the nine.
+    const same = buildDestination("japan", [japan7], pricing);
+    expect(same!.bodyHtml).not.toContain("多國方案");
+    expect(same!.bodyHtml.match(/<li><a href="\/products\//g)!.length).toBe(1);
   });
 
   it("destination pages end with the questions common to all destinations", () => {
