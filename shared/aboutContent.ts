@@ -3,8 +3,8 @@
  * Used by the page (client/src/pages/About.tsx) and by the server, which writes the
  * Traditional Chinese version into the HTML it sends (server/seoContent.ts).
  *
- * Only facts the shop already states elsewhere belong here. There is no formal refund
- * policy yet, so the support section says what the shop does today and no more.
+ * Only facts the shop already states elsewhere belong here. Refunds: the owner's rule
+ * (2026-12-14) is that eSIMs are not refundable; a faulty eSIM is replaced.
  */
 import { SITE, type SiteLang } from "./siteFacts";
 
@@ -48,7 +48,8 @@ export const ABOUT: Record<SiteLang, AboutCopy> = {
       {
         heading: "支援及退款",
         body: [
-          "如 eSIM 無法使用，請經 WhatsApp 或電郵聯絡我們。我們會協助排查，並按情況安排補發或退款。",
+          "eSIM 屬數碼產品，一經發出不設退款。",
+          "如 eSIM 無法使用，請經 WhatsApp 或電郵聯絡我們。我們會協助排查，如確認 eSIM 有問題會安排補發。",
         ],
       },
       {
@@ -86,7 +87,8 @@ export const ABOUT: Record<SiteLang, AboutCopy> = {
       {
         heading: "支持及退款",
         body: [
-          "如 eSIM 无法使用，请通过 WhatsApp 或电子邮件联系我们。我们会协助排查，并视情况安排补发或退款。",
+          "eSIM 属于数字产品，一经发出不设退款。",
+          "如 eSIM 无法使用，请通过 WhatsApp 或电子邮件联系我们。我们会协助排查，如确认 eSIM 有问题会安排补发。",
         ],
       },
       {
@@ -124,7 +126,8 @@ export const ABOUT: Record<SiteLang, AboutCopy> = {
       {
         heading: "Support and refunds",
         body: [
-          "If your eSIM does not work, contact us by WhatsApp or email. We will help troubleshoot and, depending on the case, arrange a replacement or a refund.",
+          "eSIMs are digital products and are not refundable once issued.",
+          "If your eSIM does not work, contact us by WhatsApp or email. We will help troubleshoot and, if the eSIM is found to be faulty, arrange a replacement.",
         ],
       },
       {
@@ -165,7 +168,8 @@ export const ABOUT: Record<SiteLang, AboutCopy> = {
       {
         heading: "サポートと返金",
         body: [
-          "eSIMが利用できない場合は、WhatsAppまたはメールでご連絡ください。原因の確認をお手伝いし、状況に応じて再発行または返金を手配します。",
+          "eSIMはデジタル商品のため、発行後の返金はできません。",
+          "eSIMが利用できない場合は、WhatsAppまたはメールでご連絡ください。原因の確認をお手伝いし、eSIMに不具合があると確認できた場合は再発行を手配します。",
         ],
       },
       {
@@ -203,7 +207,8 @@ export const ABOUT: Record<SiteLang, AboutCopy> = {
       {
         heading: "지원 및 환불",
         body: [
-          "eSIM이 작동하지 않으면 WhatsApp 또는 이메일로 문의해 주세요. 문제 확인을 도와드리고, 상황에 따라 재발급 또는 환불을 진행합니다.",
+          "eSIM은 디지털 상품으로, 발급 후에는 환불되지 않습니다.",
+          "eSIM이 작동하지 않으면 WhatsApp 또는 이메일로 문의해 주세요. 문제 확인을 도와드리고, eSIM에 문제가 있는 것으로 확인되면 재발급해 드립니다.",
         ],
       },
       {
@@ -241,7 +246,8 @@ export const ABOUT: Record<SiteLang, AboutCopy> = {
       {
         heading: "การช่วยเหลือและการคืนเงิน",
         body: [
-          "หาก eSIM ใช้งานไม่ได้ โปรดติดต่อเราทาง WhatsApp หรืออีเมล เราจะช่วยตรวจสอบปัญหา และจัดการออก eSIM ใหม่หรือคืนเงินตามแต่กรณี",
+          "eSIM เป็นสินค้าดิจิทัล เมื่อออกแล้วไม่สามารถคืนเงินได้",
+          "หาก eSIM ใช้งานไม่ได้ โปรดติดต่อเราทาง WhatsApp หรืออีเมล เราจะช่วยตรวจสอบปัญหา และหากยืนยันว่า eSIM มีปัญหา เราจะออก eSIM ใหม่ให้",
         ],
       },
       {

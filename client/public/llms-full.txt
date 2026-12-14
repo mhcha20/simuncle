@@ -97,7 +97,7 @@ A: An eSIM (embedded SIM) is a digital SIM card built into your smartphone or ta
 A: Yes. SIM uncle is a registered Hong Kong business. Payments are processed securely via Stripe. Customer reviews are available on the website.
 
 **Q: What if my eSIM doesn't work?**
-A: Contact SIM uncle via WhatsApp (+852-9888-5159) or email (support@simuncle.com). The support team will troubleshoot and, if necessary, issue a replacement or refund.
+A: Contact SIM uncle via WhatsApp (+852-9888-5159) or email (support@simuncle.com). The support team will troubleshoot and, if the eSIM is found to be faulty, issue a replacement. eSIMs are digital products and are not refundable once issued.
 
 **Q: Can I buy an eSIM as a gift?**
 A: Yes. Enter the recipient's email at checkout and the QR code will be sent directly to them.

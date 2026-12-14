@@ -175,6 +175,9 @@ describe("server-written page content", () => {
     const page = buildAbout();
     expect(page.bodyHtml).toContain("由 Simuncle.com 營運");
     expect(page.bodyHtml).toContain("support@simuncle.com");
+    // Shop rule: no refunds; a faulty eSIM is replaced.
+    expect(page.bodyHtml).toContain("一經發出不設退款");
+    expect(page.bodyHtml).not.toContain("或退款");
     const org = page.jsonLd[0] as { legalName: string; email: string };
     expect(org.legalName).toBe("Simuncle.com");
     expect(org.email).toBe("support@simuncle.com");
