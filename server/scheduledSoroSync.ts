@@ -10,6 +10,9 @@ import { submitToIndexNow, SITE_HOST } from "./indexnow";
 
 const SORO_EMBED_TOKEN = process.env.SORO_EMBED_TOKEN ?? "";
 const SORO_API_BASE = "https://app.trysoro.com";
+/** Articles synced per run at most, and how long a run may keep starting new ones. */
+const MAX_PER_RUN = 5;
+const TIME_BUDGET_MS = 3 * 60_000;
 
 interface SoroArticle {
   id: string;
@@ -212,90 +215,97 @@ export async function handleScheduledSoroSync(req: Request, res: Response) {
       return res.json({ success: true, synced: 0, message: "No new articles", remaining: 0 });
     }
 
-    // Step 3: Process ONLY the first (oldest) article to stay within 2-min timeout
-    const soroArticle = newArticles[0];
-    const remaining = newArticles.length - 1;
+    // Step 3: Catch up oldest first. Several per run, but stop starting new ones after ~3 minutes
+    // (each takes about a minute: fetch, classify, translate into five languages).
+    const startedAt = Date.now();
+    const synced: { title: string; slug: string }[] = [];
+    for (const soroArticle of newArticles.slice(0, MAX_PER_RUN)) {
+      if (synced.length > 0 && Date.now() - startedAt > TIME_BUDGET_MS) break;
+      const remaining = newArticles.length - synced.length - 1;
+      console.log(`[SoroSync] Processing: "${soroArticle.title}" (${remaining} more pending)`);
 
-    console.log(`[SoroSync] Processing: "${soroArticle.title}" (${remaining} more pending)`);
+      // Fetch full HTML content
+      const htmlContent = await fetchSoroArticleContent(soroArticle.id);
+      console.log(`[SoroSync] Fetched content: ${htmlContent.length} chars`);
 
-    // Fetch full HTML content
-    const htmlContent = await fetchSoroArticleContent(soroArticle.id);
-    console.log(`[SoroSync] Fetched content: ${htmlContent.length} chars`);
+      // Classify article into a category
+      const category = await classifyArticle(soroArticle.title, soroArticle.excerpt);
+      console.log(`[SoroSync] Category: ${category}`);
 
-    // Classify article into a category
-    const category = await classifyArticle(soroArticle.title, soroArticle.excerpt);
-    console.log(`[SoroSync] Category: ${category}`);
+      // Translate to all languages (per-language, chunked)
+      const translations = await translateArticle(
+        soroArticle.title,
+        soroArticle.excerpt,
+        htmlContent
+      );
 
-    // Translate to all languages (per-language, chunked)
-    const translations = await translateArticle(
-      soroArticle.title,
-      soroArticle.excerpt,
-      htmlContent
-    );
+      // Build slug (use Soro slug, ensure uniqueness)
+      let slug = soroArticle.slug || soroArticle.id;
+      const existing = await db
+        .select({ id: articles.id })
+        .from(articles)
+        .where(eq(articles.slug, slug));
+      if (existing.length > 0) {
+        slug = `${slug}-${Date.now()}`;
+      }
 
-    // Build slug (use Soro slug, ensure uniqueness)
-    let slug = soroArticle.slug || soroArticle.id;
-    const existing = await db
-      .select({ id: articles.id })
-      .from(articles)
-      .where(eq(articles.slug, slug));
-    if (existing.length > 0) {
-      slug = `${slug}-${Date.now()}`;
+      // Insert article with all translations
+      await db.insert(articles).values({
+        slug,
+        soroId: soroArticle.id,
+        category,
+        coverImage: soroArticle.image || null,
+        status: "published",
+        publishedAt: new Date(soroArticle.isoDate),
+        // zh-TW (source from Soro)
+        titleZhTW: soroArticle.title,
+        excerptZhTW: soroArticle.excerpt,
+        contentZhTW: htmlContent,
+        // zh-CN
+        titleZhCN: translations["zh-CN"]?.title || null,
+        excerptZhCN: translations["zh-CN"]?.excerpt || null,
+        contentZhCN: translations["zh-CN"]?.content || null,
+        // en
+        titleEn: translations["en"]?.title || null,
+        excerptEn: translations["en"]?.excerpt || null,
+        contentEn: translations["en"]?.content || null,
+        // ja
+        titleJa: translations["ja"]?.title || null,
+        excerptJa: translations["ja"]?.excerpt || null,
+        contentJa: translations["ja"]?.content || null,
+        // ko
+        titleKo: translations["ko"]?.title || null,
+        excerptKo: translations["ko"]?.excerpt || null,
+        contentKo: translations["ko"]?.content || null,
+        // th
+        titleTh: translations["th"]?.title || null,
+        excerptTh: translations["th"]?.excerpt || null,
+        contentTh: translations["th"]?.content || null,
+      });
+
+      console.log(`[SoroSync] ✓ Synced: "${soroArticle.title}" → slug: ${slug}`);
+
+      // Submit newly published article to Bing IndexNow
+      try {
+        const articleUrl = `https://${SITE_HOST}/blog/${slug}`;
+        await submitToIndexNow([articleUrl]);
+        console.log(`[SoroSync] IndexNow: submitted ${articleUrl}`);
+      } catch (indexNowErr) {
+        console.warn(`[SoroSync] IndexNow submission failed for ${slug}:`, indexNowErr);
+      }
+
+      // Notify owner
+      await notifyOwner({
+        title: `📝 Soro 文章同步：${soroArticle.title}`,
+        content: `已自動從 Soro 同步並翻譯成 5 種語言。\n文章：${soroArticle.title}\n連結：https://simuncle.com/blog/${slug}${remaining > 0 ? `\n\n⏳ 尚有 ${remaining} 篇待同步（每次同步最多補 5 篇）。` : ""}`,
+      });
+
+      synced.push({ title: soroArticle.title, slug });
     }
 
-    // Insert article with all translations
-    await db.insert(articles).values({
-      slug,
-      soroId: soroArticle.id,
-      category,
-      coverImage: soroArticle.image || null,
-      status: "published",
-      publishedAt: new Date(soroArticle.isoDate),
-      // zh-TW (source from Soro)
-      titleZhTW: soroArticle.title,
-      excerptZhTW: soroArticle.excerpt,
-      contentZhTW: htmlContent,
-      // zh-CN
-      titleZhCN: translations["zh-CN"]?.title || null,
-      excerptZhCN: translations["zh-CN"]?.excerpt || null,
-      contentZhCN: translations["zh-CN"]?.content || null,
-      // en
-      titleEn: translations["en"]?.title || null,
-      excerptEn: translations["en"]?.excerpt || null,
-      contentEn: translations["en"]?.content || null,
-      // ja
-      titleJa: translations["ja"]?.title || null,
-      excerptJa: translations["ja"]?.excerpt || null,
-      contentJa: translations["ja"]?.content || null,
-      // ko
-      titleKo: translations["ko"]?.title || null,
-      excerptKo: translations["ko"]?.excerpt || null,
-      contentKo: translations["ko"]?.content || null,
-      // th
-      titleTh: translations["th"]?.title || null,
-      excerptTh: translations["th"]?.excerpt || null,
-      contentTh: translations["th"]?.content || null,
-    });
-
-    console.log(`[SoroSync] ✓ Synced: "${soroArticle.title}" → slug: ${slug}`);
-
-    // Submit newly published article to Bing IndexNow
-    try {
-      const articleUrl = `https://${SITE_HOST}/blog/${slug}`;
-      await submitToIndexNow([articleUrl]);
-      console.log(`[SoroSync] IndexNow: submitted ${articleUrl}`);
-    } catch (indexNowErr) {
-      console.warn(`[SoroSync] IndexNow submission failed for ${slug}:`, indexNowErr);
-    }
-
-    // Notify owner
-    await notifyOwner({
-      title: `📝 Soro 文章同步：${soroArticle.title}`,
-      content: `已自動從 Soro 同步並翻譯成 5 種語言。\n文章：${soroArticle.title}\n連結：https://simuncle.com/blog/${slug}${remaining > 0 ? `\n\n⏳ 尚有 ${remaining} 篇待同步，明日將繼續處理。` : ""}`,
-    });
-
-    console.log(`[SoroSync] Done. Synced 1 article. ${remaining} remaining.`);
-    return res.json({ success: true, synced: 1, title: soroArticle.title, slug, remaining });
+    const remaining = newArticles.length - synced.length;
+    console.log(`[SoroSync] Done. Synced ${synced.length} article(s). ${remaining} remaining.`);
+    return res.json({ success: true, synced: synced.length, articles: synced, remaining });
   } catch (err) {
     console.error("[SoroSync] Fatal error:", err);
     return res.status(500).json({
