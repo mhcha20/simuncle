@@ -25,7 +25,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          // Split countryNames (and the trimmed zh dictionary it pulls in) into its own chunk
+          // Split countryNames into its own chunk (the zh dictionary loads separately, see lib/zhConvert.ts)
           if (id.includes('client/src/lib/countryNames')) {
             return 'country-data';
           }
@@ -33,12 +33,13 @@ export default defineConfig({
           if (id.includes('node_modules/framer-motion')) {
             return 'vendor-motion';
           }
-          if (id.includes('node_modules/react-dom')) {
+          // React itself must sit with react-dom. Left alone it landed in the framer-motion
+          // chunk, so every page had to download framer-motion before it could start.
+          if (/node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?(react|react-dom|scheduler)\//.test(id)) {
             return 'vendor-react';
           }
-          if (id.includes('node_modules/@radix-ui')) {
-            return 'vendor-radix';
-          }
+          // @radix-ui is no longer forced into one chunk: the start-up only needs dialog,
+          // dropdown and tooltip, and each page now loads the widgets it uses.
         },
       },
     },

@@ -128,8 +128,20 @@ export const articlesRouter = router({
       if (input.category && input.category !== "all") {
         conditions.push(eq(articles.category, input.category));
       }
+      // The list pages (home, /blog) show title, excerpt and cover only; the full text of
+      // every language made this response ~240 KB for three articles.
+      const { getTableColumns } = await import("drizzle-orm");
+      const {
+        contentZhTW: _zhTW,
+        contentZhCN: _zhCN,
+        contentEn: _en,
+        contentJa: _ja,
+        contentKo: _ko,
+        contentTh: _th,
+        ...listColumns
+      } = getTableColumns(articles);
       const rows = await db
-        .select()
+        .select(listColumns)
         .from(articles)
         .where(andOp(...conditions))
         .orderBy(desc(articles.publishedAt))

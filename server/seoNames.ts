@@ -8,7 +8,7 @@ import {
   translatePlanName,
 } from "../client/src/lib/countryNames";
 import { shortPlanName } from "../client/src/lib/planName";
-import { toDisplayChinese } from "../client/src/lib/zhConvert";
+import { toTraditionalHK } from "../client/src/lib/zhS2HKConverter";
 import type { Namer, PlanRow, SeoLang } from "./seoContent";
 
 function countriesOf(p: PlanRow): { id: string; name: string }[] {
@@ -25,7 +25,8 @@ function namesFor(lang: SeoLang): Namer {
         const name =
           shortPlanName(p, lang) ||
           translatePlanName(String(p.name ?? ""), lang, countriesOf(p));
-        return toDisplayChinese(name, lang) || null;
+        // The server converts directly (the browser loads the dictionary in the background).
+        return (lang === "zh-TW" ? toTraditionalHK(name) : name) || null;
       } catch {
         return null;
       }

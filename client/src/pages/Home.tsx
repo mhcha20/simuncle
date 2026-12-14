@@ -30,7 +30,6 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { motion } from "framer-motion";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useCurrency } from "@/hooks/useCurrency";
 import { encodeProductSlug } from "@shared/productSlug";
@@ -120,10 +119,8 @@ function ProductCard({ product, markupPct = 0, photo }: { product: Record<string
   );
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="bg-white rounded-2xl border border-border shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden group h-full flex flex-col"
+    <div
+      className="anim-rise bg-white rounded-2xl border border-border shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden group h-full flex flex-col"
     >
       {photo && (
         <div className="aspect-[16/7] overflow-hidden bg-muted">
@@ -199,7 +196,7 @@ function ProductCard({ product, markupPct = 0, photo }: { product: Record<string
           </Link>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -515,6 +512,22 @@ function getFlagEmoji(countryCode: string) {
   return String.fromCodePoint(...codePoints);
 }
 
+/** True once the browser's load event has fired (plus a moment), for requests that can wait. */
+function usePageLoaded(): boolean {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const done = () => { t = setTimeout(() => setLoaded(true), 300); };
+    if (document.readyState === "complete") done();
+    else window.addEventListener("load", done, { once: true });
+    return () => {
+      window.removeEventListener("load", done);
+      if (t) clearTimeout(t);
+    };
+  }, []);
+  return loaded;
+}
+
 export default function Home() {
   const { t, language } = useLanguage();
   const { isAuthenticated } = useAuth();
@@ -522,7 +535,10 @@ export default function Home() {
   // One typical plan per popular destination (e.g. Japan 7 days 5 GB)
   const productsQuery = trpc.products.featured.useQuery(undefined, { staleTime: 5 * 60 * 1000 });
   const settingsQuery = trpc.settings.getAll.useQuery(undefined, { staleTime: 5 * 60 * 1000 });
-  const bigDataQuery = trpc.products.list.useQuery({ minData: BIG_DATA_MIN_GB, sortBy: "data", limit: 100 }, { staleTime: 5 * 60 * 1000 });
+  // The big-data row needs ~100 plans (~90 KB) to pick 4, so it waits until the page has
+  // loaded instead of competing with the first screen for the connection.
+  const pageLoaded = usePageLoaded();
+  const bigDataQuery = trpc.products.list.useQuery({ minData: BIG_DATA_MIN_GB, sortBy: "data", limit: 100 }, { staleTime: 5 * 60 * 1000, enabled: pageLoaded });
   const bigDataPlans = pickBigDataPlans((bigDataQuery.data?.products ?? []) as Record<string, unknown>[], 4, { byRegion: true });
   const latestArticlesQuery = trpc.articles.list.useQuery({ limit: 3, offset: 0 }, { staleTime: 5 * 60 * 1000 });
   const markupPct = parseFloat(settingsQuery.data?.["markup_percentage"] ?? "0");
@@ -672,11 +688,7 @@ export default function Home() {
 
         <div className="container relative z-10 py-24">
           <div className="max-w-2xl">
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-            >
+            <div className="anim-rise">
               <div className="flex flex-col items-start gap-2 mb-6">
                 <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm text-white rounded-full px-4 py-1.5 text-sm font-medium border border-white/30">
                   <Wifi className="w-4 h-4" />
@@ -700,14 +712,12 @@ export default function Home() {
                 if (saved) { try { return JSON.parse(saved); } catch {} }
                 return ["JP", "KR", "TH", "GB", "US", "AU", "FR", "TW", "EU33"];
               })()} />
-            </motion.div>
+            </div>
 
             {/* Stats */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="grid grid-cols-3 gap-6 mt-12 max-w-sm"
+            <div
+              style={{ animationDelay: "0.2s" }}
+              className="anim-rise grid grid-cols-3 gap-6 mt-12 max-w-sm"
             >
               {[
                 { value: "200+", label: t.regions.allRegions },
@@ -719,7 +729,7 @@ export default function Home() {
                   <div className="text-xs text-white/70 mt-0.5">{stat.label}</div>
                 </div>
               ))}
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
@@ -737,11 +747,10 @@ export default function Home() {
             {REGION_CONFIG.map((region, i) => {
               const label = translateRegion(region.key, language);
               return (
-                <motion.div
+                <div
                   key={region.key}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: i * 0.05 }}
+                  className="anim-pop"
+                  style={{ animationDelay: `${i * 0.05}s` }}
                 >
                   <Link href={`/products?region=${encodeURIComponent(region.key)}`}>
                     <div className="group relative cursor-pointer rounded-2xl overflow-hidden aspect-[4/3] shadow-sm hover:shadow-md transition-shadow duration-200">
@@ -750,7 +759,7 @@ export default function Home() {
                       <p className="absolute left-3 bottom-2.5 text-base font-semibold text-white drop-shadow">{label}</p>
                     </div>
                   </Link>
-                </motion.div>
+                </div>
               );
             })}
           </div>
@@ -843,12 +852,8 @@ export default function Home() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
             {features.map((feature, i) => (
-              <motion.div
+              <div
                 key={i}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
                 className="flex items-start gap-4 text-left sm:flex-col sm:items-center sm:text-center p-4 sm:p-6 rounded-2xl border border-border bg-white hover:shadow-md transition-shadow"
               >
                 <div className={`w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-2xl ${feature.color} flex items-center justify-center sm:mx-auto sm:mb-2`}>
@@ -858,7 +863,7 @@ export default function Home() {
                   <h3 className="font-semibold text-foreground mb-1 sm:mb-2">{feature.title}</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">{feature.desc}</p>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>
@@ -952,12 +957,8 @@ export default function Home() {
                 const excerpt = (article as any)[`excerpt${suffix}`] || (article as any).excerptZhTW || (article as any).excerptEn || "";
                 const readMoreLabel = language === "en" ? "Read more" : language === "zh-CN" ? "阅读更多" : language === "ja" ? "続きを読む" : language === "ko" ? "더 읽기" : language === "th" ? "อ่านเพิ่มเติม" : "閱讀更多";
                 return (
-                  <motion.article
+                  <article
                     key={article.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: i * 0.08 }}
                     className="group cursor-pointer bg-card border border-border rounded-2xl overflow-hidden hover:shadow-lg transition-all duration-200 hover:-translate-y-0.5"
                     onClick={() => window.location.href = `/blog/${article.slug}`}
                   >
@@ -996,7 +997,7 @@ export default function Home() {
                         </span>
                       </div>
                     </div>
-                  </motion.article>
+                  </article>
                 );
               })}
             </div>

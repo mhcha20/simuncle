@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { isZhConverterReady, loadZhConverter, onZhConverterReady } from "@/lib/zhConvert";
 
 export type Language = "zh-TW" | "zh-CN" | "en" | "ja" | "ko" | "th";
 
@@ -2163,6 +2164,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     setLanguageState(lang);
     localStorage.setItem("esim-uncle-lang", lang);
   };
+
+  // Simplified -> Traditional dictionary: loaded in the background for zh-TW; once it
+  // arrives, re-render so product names switch to Traditional (client/src/lib/zhConvert.ts).
+  const [, setZhReady] = useState(isZhConverterReady());
+  useEffect(() => {
+    if (language !== "zh-TW" || isZhConverterReady()) return;
+    const off = onZhConverterReady(() => setZhReady(true));
+    void loadZhConverter();
+    return off;
+  }, [language]);
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t: translations[language] }}>
