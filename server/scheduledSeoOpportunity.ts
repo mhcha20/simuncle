@@ -16,6 +16,7 @@ import {
   getKeywordPositions,
   getProjectSummary,
 } from "./seranking";
+import { getSetting, setSetting } from "./db";
 
 const SORO_API_BASE = "https://app.trysoro.com";
 const SORO_SUPABASE_URL = "https://afocirmbqdxnkyescnev.supabase.co";
@@ -31,10 +32,34 @@ interface SoroSession {
 }
 
 let cachedSession: SoroSession | null = null;
+const SORO_TOKEN_SETTING = "private_soro_refresh_token";
+
+/**
+ * SORO_REFRESH_TOKEN may be the bare token, or the whole Soro login cookie copied from the browser
+ * (sb-…-auth-token: "base64-…", sometimes split over .0 and .1 — paste both parts one after the other).
+ */
+export function soroRefreshTokenFrom(value: string | undefined): string | null {
+  const v = (value ?? "").trim().replace(/^["']|["']$/g, "");
+  if (!v) return null;
+  const fromJson = (text: string): string | null => {
+    try {
+      const parsed = JSON.parse(text) as { refresh_token?: unknown };
+      return typeof parsed.refresh_token === "string" ? parsed.refresh_token : null;
+    } catch {
+      return null;
+    }
+  };
+  if (v.startsWith("base64-")) {
+    const b64 = v.slice("base64-".length).replace(/base64-/g, "").replace(/\s+/g, "");
+    return fromJson(Buffer.from(b64, "base64").toString("utf8"));
+  }
+  if (v.startsWith("{")) return fromJson(v);
+  return v;
+}
 
 /**
  * Get a valid Soro access token, refreshing via Supabase if needed.
- * Rotates SORO_REFRESH_TOKEN in-process (persists for the lifetime of the server).
+ * The newest refresh token is kept in site_settings (private_soro_refresh_token).
  */
 async function getSoroSession(): Promise<SoroSession | null> {
   const now = Math.floor(Date.now() / 1000);
@@ -44,52 +69,59 @@ async function getSoroSession(): Promise<SoroSession | null> {
     return cachedSession;
   }
 
-  const refreshToken = process.env.SORO_REFRESH_TOKEN;
   const anonKey = process.env.SORO_SUPABASE_ANON_KEY;
+  // Supabase refresh tokens are single-use: each refresh returns a new one. Keep the newest in the
+  // database (hidden from the public settings API), so it survives restarts and deploys. A token
+  // newly pasted into SORO_REFRESH_TOKEN is tried when the stored one no longer works.
+  const stored = await getSetting(SORO_TOKEN_SETTING).catch(() => null);
+  const candidates = [...new Set([stored, soroRefreshTokenFrom(process.env.SORO_REFRESH_TOKEN)].filter((t): t is string => !!t))];
 
-  if (!refreshToken || !anonKey) {
+  if (candidates.length === 0 || !anonKey) {
     console.warn("[Soro] SORO_REFRESH_TOKEN or SORO_SUPABASE_ANON_KEY not set");
     return null;
   }
 
-  try {
-    const resp = await fetch(`${SORO_SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: anonKey,
-      },
-      body: JSON.stringify({ refresh_token: refreshToken }),
-    });
+  for (const refreshToken of candidates) {
+    try {
+      const resp = await fetch(`${SORO_SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: anonKey,
+        },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
 
-    if (!resp.ok) {
-      console.error("[Soro] Token refresh failed:", resp.status, await resp.text());
-      return null;
+      if (!resp.ok) {
+        console.error("[Soro] Token refresh failed:", resp.status, (await resp.text()).slice(0, 200));
+        continue;
+      }
+
+      const data = await resp.json();
+      if (!data.access_token || !data.refresh_token) {
+        console.error("[Soro] No access_token in refresh response");
+        continue;
+      }
+
+      await setSetting(SORO_TOKEN_SETTING, data.refresh_token).catch(err =>
+        console.error("[Soro] Could not save the new refresh token:", err instanceof Error ? err.message : err),
+      );
+
+      cachedSession = {
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+        expires_at: data.expires_at,
+        token_type: data.token_type ?? "bearer",
+        user: data.user ?? {},
+      };
+
+      console.log("[Soro] Token refreshed");
+      return cachedSession;
+    } catch (err) {
+      console.error("[Soro] Token refresh error:", err instanceof Error ? err.message : err);
     }
-
-    const data = await resp.json();
-    if (!data.access_token) {
-      console.error("[Soro] No access_token in refresh response");
-      return null;
-    }
-
-    // Update the in-process refresh token (rotates on each use)
-    process.env.SORO_REFRESH_TOKEN = data.refresh_token;
-
-    cachedSession = {
-      access_token: data.access_token,
-      refresh_token: data.refresh_token,
-      expires_at: data.expires_at,
-      token_type: data.token_type ?? "bearer",
-      user: data.user ?? {},
-    };
-
-    console.log("[Soro] Token refreshed, new refresh_token:", data.refresh_token);
-    return cachedSession;
-  } catch (err) {
-    console.error("[Soro] Token refresh error:", err);
-    return null;
   }
+  return null;
 }
 
 /**

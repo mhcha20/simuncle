@@ -1833,14 +1833,16 @@ const adminProductsRouter = router({
 
 // ---- Settings Router ----
 const settingsRouter = router({
+  // Keys starting with "private_" hold server-only secrets (e.g. the Soro login token): never sent out.
   getAll: publicProcedure.query(async () => {
-    return getAllSettings();
+    const all = await getAllSettings();
+    return Object.fromEntries(Object.entries(all).filter(([key]) => !key.startsWith("private_")));
   }),
 
   get: publicProcedure
     .input(z.object({ key: z.string() }))
     .query(async ({ input }) => {
-      const value = await getSetting(input.key);
+      const value = input.key.startsWith("private_") ? null : await getSetting(input.key);
       return { key: input.key, value };
     }),
 
