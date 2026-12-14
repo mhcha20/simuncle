@@ -263,6 +263,9 @@ export function serveStatic(app: Express) {
   app.use(express.static(distPath, {
     maxAge: '1y',
     immutable: true,
+    // "/" must reach the handler below like every other page; served from here it would
+    // skip the per-page text and structured data that handler writes into the HTML.
+    index: false,
     setHeaders(res, filePath) {
       if (
         filePath.endsWith('.html') ||
@@ -326,7 +329,11 @@ export function serveStatic(app: Express) {
         html = html.replace("</head>", `${ogImageMeta}\n  </head>`);
       }
 
-      return res.status(200).set({ "Content-Type": "text/html" }).end(html);
+      // Same no-cache rule the static handler gives .html files, so a new deploy shows at once.
+      return res
+        .status(200)
+        .set({ "Content-Type": "text/html", "Cache-Control": "no-cache, no-store, must-revalidate" })
+        .end(html);
     } catch {
       // fall through to sendFile
     }

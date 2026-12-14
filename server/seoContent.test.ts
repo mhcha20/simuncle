@@ -32,6 +32,8 @@ describe("server-written page content", () => {
   it("describes a plan's data allowance", () => {
     expect(planData(japan7)).toBe("5GB");
     expect(planData({ ...japan7, dataAmount: "-1" })).toBe("無限數據");
+    expect(planData({ ...japan7, dataAmount: "0.488" })).toBe("500MB");
+    expect(planData({ ...japan7, dataAmount: "0.293" })).toBe("300MB");
     expect(
       planData({
         ...japan7,

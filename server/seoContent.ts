@@ -95,7 +95,12 @@ export function planData(p: PlanRow): string {
       ? NaN
       : parseFloat(String(p.dataAmount));
   if (Number.isFinite(raw) && raw < 0) return "無限數據";
-  if (Number.isFinite(raw) && raw > 0) return `${raw}${p.dataUnit || "GB"}`;
+  if (Number.isFinite(raw) && raw > 0) {
+    const unit = p.dataUnit || "GB";
+    // Suppliers store 500MB as 0.488GB; show it the way the plan is sold.
+    if (unit.toUpperCase() === "GB" && raw < 1) return `${Math.round((raw * 1024) / 10) * 10}MB`;
+    return `${raw}${unit}`;
+  }
   if (/unlimited/i.test(p.name)) return "無限數據";
   const m = /(\d+(?:\.\d+)?)\s*(GB|MB|TB)\b/i.exec(p.name);
   return m ? `${m[1]}${m[2].toUpperCase()}` : "";
