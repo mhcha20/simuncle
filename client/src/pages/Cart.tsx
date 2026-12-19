@@ -1,3 +1,4 @@
+import { REFERRAL_PROGRAM_ON } from "@shared/features";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { shortPlanName } from "@/lib/planName";
 import { PaymentBadges } from "@/components/PaymentBadges";
@@ -97,7 +98,7 @@ export default function Cart() {
       successUrl: `${window.location.origin}/checkout/result`,
       cancelUrl: `${window.location.origin}/cart`,
       locale: language,
-      referralCode: referralValidation.status === "valid" ? referralCode.trim() : undefined,
+      referralCode: REFERRAL_PROGRAM_ON && referralValidation.status === "valid" ? referralCode.trim() : undefined,
     });
   };
 
@@ -150,7 +151,7 @@ export default function Cart() {
   const subtotal = items.reduce((sum, item) => sum + toHkd(parseFloat(String(item.unitPrice))) * item.quantity, 0);
 
   // Discounted subtotal when referral code is valid
-  const discountPct = referralValidation.status === "valid" ? (referralValidation.discountPct ?? 10) : 0;
+  const discountPct = REFERRAL_PROGRAM_ON && referralValidation.status === "valid" ? (referralValidation.discountPct ?? 10) : 0;
   const discountedSubtotal = discountPct > 0 ? Math.round(subtotal * (1 - discountPct / 100)) : subtotal;
 
   if (cartQuery.isLoading) {
@@ -329,7 +330,8 @@ export default function Cart() {
                 )}
               </div>
 
-              {/* Referral code input */}
+              {/* Referral code input (off while the referral programme is off) */}
+              {REFERRAL_PROGRAM_ON && (
               <div className="mb-4 space-y-1.5">
                 <label className="text-xs text-muted-foreground">
                   {language === "en" ? "Referral Code (optional)" : language === "zh-CN" ? "推荐码（可选）" : language === "ja" ? "紹介コード（任意）" : language === "ko" ? "추천 코드 (선택사항)" : language === "th" ? "รหัสแนะนำ (ไม่บังคับ)" : "推薦碼（可選）"}
@@ -395,6 +397,7 @@ export default function Cart() {
                   </p>
                 )}
               </div>
+              )}
 
               <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 mb-3">
                 <Info className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />

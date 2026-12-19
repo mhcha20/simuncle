@@ -44,3 +44,4 @@ React 19＋Vite＋Tailwind 4、Express＋tRPC 11、Drizzle＋MySQL、Stripe、Re
 - 12-19（目的地頁）：店主要求。目的地頁（`/esim/*`）暫時收起「大數據之選」（價錢太高、放頂部嚇親人；首頁同 `/products` 嗰行都收埋（`Products.tsx` `showBigData = false`），`client/src/lib/bigDataPlans.ts` 保留，日後想放返可以用）；預設排序改做「推薦（常見行程）」（`products.list` `sortBy: "recommended"`：5–10 天先、再 3–15 天、其他最後，每組由平到貴），唔再一開就係一日方案；方案卡上面嘅國家標籤字放大（目的地頁、方案頁、首頁）。
 - 12-19（加入主畫面提示）：店主要求拎走「加入主畫面」彈出提示（`App.tsx` 唔再用 `PWAInstallBanner`，元件檔保留）。
 - 12-19（NEW10）：店主決定新用戶唔再有九折。首頁頂部、方案頁同購物車嘅「NEW10 享9折」提示全部拎走。**優惠碼本身喺 Stripe 設定**（結帳 `allow_promotion_codes: true`），要喺 Stripe 停用先真係用唔到。
+- 12-19（推薦計劃）：店主要求暫停推薦計劃。開關喺 `shared/features.ts` `REFERRAL_PROGRAM_ON = false`：首頁推薦區、選單連結、方案頁同購物車嘅推薦碼欄收埋，`/referral` 轉去首頁，伺服器結帳唔理推薦碼（冇折扣、冇新佣金）；後台推薦頁同已賺佣金不變。改返 `true` 就重開。

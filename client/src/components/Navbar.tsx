@@ -1,3 +1,4 @@
+import { REFERRAL_PROGRAM_ON } from "@shared/features";
 import { formatDateTime } from "@/lib/utils";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -246,12 +247,14 @@ export default function Navbar() {
                   <DropdownMenuItem asChild>
                     <Link href="/orders" className="cursor-pointer">{t.nav.myOrders}</Link>
                   </DropdownMenuItem>
+                  {REFERRAL_PROGRAM_ON && (
                   <DropdownMenuItem asChild>
                     <Link href="/referral" className="cursor-pointer flex items-center gap-2">
                       <Gift className="w-4 h-4" />
                       {language === "en" ? "Referral Program" : language === "zh-CN" ? "推荐计划" : language === "ja" ? "紹介プログラム" : language === "ko" ? "추천 프로그램" : language === "th" ? "โปรแกรมแนะนำ" : "推薦計劃"}
                     </Link>
                   </DropdownMenuItem>
+                  )}
                   {user?.role === "admin" && (
                     <>
                       <DropdownMenuSeparator />

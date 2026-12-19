@@ -1,3 +1,4 @@
+import { REFERRAL_PROGRAM_ON } from "@shared/features";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { COOKIE_NAME } from "@shared/const";
@@ -1291,7 +1292,7 @@ const checkoutRouter = router({
 
       // Validate referral code and apply discount
       let referralCodeId: number | null = null;
-      if (input.referralCode) {
+      if (input.referralCode && REFERRAL_PROGRAM_ON) {
         const { getDb: getDbFn } = await import("./db");
         const dbConn = await getDbFn();
         if (dbConn) {
@@ -1357,7 +1358,7 @@ const checkoutRouter = router({
       const firstItem = cartItemsList[0];
       const basePrice = parseFloat(String(firstItem.unitPrice));
       let unitPrice = toHkd(basePrice);
-      if (input.referralCode) {
+      if (input.referralCode && REFERRAL_PROGRAM_ON) {
         const { getDb: getDbFn } = await import("./db");
         const dbConn = await getDbFn();
         if (dbConn) {

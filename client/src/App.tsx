@@ -1,6 +1,7 @@
+import { REFERRAL_PROGRAM_ON } from "@shared/features";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Route, Switch } from "wouter";
+import { Redirect, Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { LanguageProvider } from "./contexts/LanguageContext";
@@ -74,7 +75,7 @@ function Router() {
         <Route path="/blog" component={Blog} />
         <Route path="/blog/:slug" component={ArticleDetail} />
         <Route path="/esim/:destination" component={DestinationPage} />
-        <Route path="/referral" component={Referral} />
+        <Route path="/referral">{REFERRAL_PROGRAM_ON ? <Referral /> : <Redirect to="/" />}</Route>
         <Route path="/admin/referral" component={AdminReferral} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/about" component={About} />

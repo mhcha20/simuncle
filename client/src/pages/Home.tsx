@@ -1,3 +1,4 @@
+import { REFERRAL_PROGRAM_ON } from "@shared/features";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { homeFaqs, SITE } from "@shared/siteFacts";
 import { dataFromName, shortPlanName, unlimitedDailyFromName } from "@/lib/planName";
@@ -950,7 +951,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Referral Program Section */}
+      {/* Referral Program Section (off for now: shared/features.ts) */}
+      {REFERRAL_PROGRAM_ON && (
       <section className="py-16 bg-gradient-to-br from-orange-50 to-amber-50 border-y border-orange-100">
         <div className="container">
           <div className="max-w-4xl mx-auto">
@@ -1055,6 +1057,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      )}
 
       {/* FAQ */}
       <section className="py-14">

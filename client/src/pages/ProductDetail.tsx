@@ -1,3 +1,4 @@
+import { REFERRAL_PROGRAM_ON } from "@shared/features";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { shortPlanName } from "@/lib/planName";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -394,7 +395,7 @@ export default function ProductDetail() {
         locale: language,
         successUrl: `${window.location.origin}/checkout/result`,
         cancelUrl: `${window.location.origin}/products/${encodeProductSlug(product.productId)}`,
-        referralCode: referralCode.trim() || undefined,
+        referralCode: REFERRAL_PROGRAM_ON ? referralCode.trim() || undefined : undefined,
       });
     } else {
       // Guest checkout: Stripe will collect email at checkout page
@@ -1156,8 +1157,8 @@ export default function ProductDetail() {
 
               {/* Actions */}
               <div className="space-y-3">
-                {/* Referral code input */}
-                {isAuthenticated && (
+                {/* Referral code input (off while the referral programme is off) */}
+                {REFERRAL_PROGRAM_ON && isAuthenticated && (
                   <div className="space-y-1">
                     <label className="text-xs text-muted-foreground">
                       {language === "en" ? "Referral Code (optional)" : language === "zh-CN" ? "推荐码（可选）" : language === "ja" ? "紹介コード（任意）" : language === "ko" ? "추천 코드 (선택)" : language === "th" ? "รหัสแนะนำ (ไม่บังคับ)" : "推薦碼（可選）"}
