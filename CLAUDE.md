@@ -45,3 +45,4 @@ React 19＋Vite＋Tailwind 4、Express＋tRPC 11、Drizzle＋MySQL、Stripe、Re
 - 12-19（加入主畫面提示）：店主要求拎走「加入主畫面」彈出提示（`App.tsx` 唔再用 `PWAInstallBanner`，元件檔保留）。
 - 12-19（NEW10）：店主決定新用戶唔再有九折。首頁頂部、方案頁同購物車嘅「NEW10 享9折」提示全部拎走。**優惠碼本身喺 Stripe 設定**（結帳 `allow_promotion_codes: true`），要喺 Stripe 停用先真係用唔到。
 - 12-19（推薦計劃）：店主要求暫停推薦計劃。開關喺 `shared/features.ts` `REFERRAL_PROGRAM_ON = false`：首頁推薦區、選單連結、方案頁同購物車嘅推薦碼欄收埋，`/referral` 轉去首頁，伺服器結帳唔理推薦碼（冇折扣、冇新佣金）；後台推薦頁同已賺佣金不變。改返 `true` 就重開。
+- 12-19（篩選欄）：店主話目的地頁篩選唔夠顯眼。篩選欄改做白色卡（陰影、較大掣）；揀咗嘅篩選變品牌藍色（`FILTER_ON`），「清除」用橙色；電腦版碌落去時篩選欄會黐住喺選單下面（`sm:sticky`）；手機版天數同數據量一行兩個、排序一行。

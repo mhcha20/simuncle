@@ -42,6 +42,10 @@ const DATA_SIZES = [
 ];
 
 
+// Filter dropdown look: chosen filters in brand blue, the rest plain white with a clear border
+const FILTER_ON = "border-primary bg-primary/10 text-primary";
+const FILTER_OFF = "border-slate-300 bg-white text-foreground hover:border-primary/60";
+
 // ---- Product Card (with translation) ----
 function DestProductCard({
   product,
@@ -381,10 +385,11 @@ export default function DestinationPage() {
 
       {/* Products Section */}
       <div className="container py-10">
-        {/* Filter Bar */}
-        <div className="flex flex-wrap items-center gap-3 mb-6">
-          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-            <SlidersHorizontal className="w-4 h-4 text-primary" />
+        {/* Filter Bar: a white card so it stands out from the page; on wider screens it
+            stays under the menu while scrolling (owner, 2026-12-19: "filtering is not easy to see") */}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 bg-white border border-border shadow-md rounded-2xl p-3 sm:p-4 sm:sticky sm:top-[4.5rem] z-30">
+          <div className="flex items-center gap-2 text-base font-semibold text-foreground w-full sm:w-auto">
+            <SlidersHorizontal className="w-5 h-5 text-primary" />
             {langKey === "en" ? "Filter" : langKey === "zh-CN" ? "筛选" : langKey === "ja" ? "絞り込み" : langKey === "ko" ? "필터" : langKey === "th" ? "กรอง" : "篩選"}
             {activeFilters > 0 && (
               <Badge className="bg-primary text-white text-xs px-1.5 py-0 min-w-[18px] h-[18px] flex items-center justify-center rounded-full">
@@ -395,7 +400,7 @@ export default function DestinationPage() {
 
           {/* Duration filter */}
           <Select value={duration} onValueChange={(v) => { setDuration(v); setShowAll(false); }}>
-            <SelectTrigger className="w-auto min-w-[130px] h-9 text-sm">
+            <SelectTrigger className={`w-[calc(50%-0.25rem)] sm:w-auto sm:min-w-[120px] h-10 text-sm font-medium border-2 ${duration !== "all" ? FILTER_ON : FILTER_OFF}`}>
               <SelectValue placeholder={langKey === "en" ? "Duration" : langKey === "zh-CN" ? "天数" : langKey === "ja" ? "日数" : langKey === "ko" ? "기간" : langKey === "th" ? "ระยะเวลา" : "天數"} />
             </SelectTrigger>
             <SelectContent>
@@ -410,7 +415,7 @@ export default function DestinationPage() {
 
           {/* Data size filter */}
           <Select value={dataSize} onValueChange={(v) => { setDataSize(v); setShowAll(false); }}>
-            <SelectTrigger className="w-auto min-w-[130px] h-9 text-sm">
+            <SelectTrigger className={`w-[calc(50%-0.25rem)] sm:w-auto sm:min-w-[120px] h-10 text-sm font-medium border-2 ${dataSize !== "all" ? FILTER_ON : FILTER_OFF}`}>
               <SelectValue placeholder={langKey === "en" ? "Data" : langKey === "zh-CN" ? "流量" : langKey === "ja" ? "データ量" : langKey === "ko" ? "데이터" : langKey === "th" ? "ข้อมูล" : "數據量"} />
             </SelectTrigger>
             <SelectContent>
@@ -425,7 +430,7 @@ export default function DestinationPage() {
 
           {/* Sort */}
           <Select value={sortBy} onValueChange={(v) => { setSortBy(v as typeof sortBy); setShowAll(false); }}>
-            <SelectTrigger className="w-auto min-w-[130px] h-9 text-sm">
+            <SelectTrigger className={`w-full sm:w-auto sm:min-w-[150px] h-10 text-sm font-medium border-2 ${FILTER_OFF}`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -442,7 +447,7 @@ export default function DestinationPage() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-9 text-sm text-muted-foreground hover:text-foreground gap-1"
+              className="h-10 text-sm font-medium text-[#ea622a] hover:text-[#c2491a] hover:bg-orange-50 gap-1"
               onClick={() => { setDuration("all"); setDataSize("all"); setShowAll(false); }}
             >
               <X className="w-3 h-3" />
@@ -450,7 +455,7 @@ export default function DestinationPage() {
             </Button>
           )}
 
-          <div className="ml-auto text-sm text-muted-foreground">
+          <div className="ml-auto text-sm font-medium text-muted-foreground">
             {langKey === "en" ? `${totalCount} plans` : langKey === "zh-CN" ? `${totalCount} 个方案` : langKey === "ja" ? `${totalCount} 件` : langKey === "ko" ? `${totalCount}개` : langKey === "th" ? `${totalCount} แผน` : `${totalCount} 個方案`}
           </div>
         </div>
