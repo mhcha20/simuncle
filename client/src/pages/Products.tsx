@@ -333,7 +333,9 @@ export default function Products() {
   });
 
   // Big data plans for the same filters, shown above the cheapest-first list
-  const showBigData = page === 0 && sortBy === "price_asc" && dataSize === "all" && !topUpOnly;
+  // Big-data row hidden for now (owner, 2026-12-19: the high prices at the top put people off).
+  // To bring it back: page === 0 && sortBy === "price_asc" && dataSize === "all" && !topUpOnly
+  const showBigData = false;
   const bigDataQuery = trpc.products.list.useQuery(
     { ...queryInput, minData: BIG_DATA_MIN_GB, maxData: undefined, dailyOnly: undefined, offset: 0, limit: 60, sortBy: "data" as const },
     { enabled: showBigData, staleTime: 3 * 60 * 1000 }
