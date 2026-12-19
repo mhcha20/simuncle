@@ -8,7 +8,6 @@ import { CurrencyProvider } from "./contexts/CurrencyContext";
 import Navbar from "./components/Navbar";
 import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { WhatsAppButton } from "./components/WhatsAppButton";
-import { PWAInstallBanner } from "./components/PWAInstallBanner";
 import { useEffect, lazy, Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -112,7 +111,6 @@ function App() {
                 <Router />
               </main>
               <WhatsAppButton />
-              <PWAInstallBanner />
             </div>
           </TooltipProvider>
           </CurrencyProvider>
