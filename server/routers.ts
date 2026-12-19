@@ -208,7 +208,7 @@ const productsRouter = router({
         maxDays: z.number().optional(),
         limit: z.number().min(1).max(100).default(24),
         offset: z.number().min(0).default(0),
-        sortBy: z.enum(["price_asc", "price_desc", "validity", "data"]).default("price_asc"),
+        sortBy: z.enum(["recommended", "price_asc", "price_desc", "validity", "data"]).default("price_asc"),
       })
     )
     .query(async ({ input }) => {

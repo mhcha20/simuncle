@@ -152,12 +152,12 @@ function ProductCard({ product, onAddToCart, onBuyNow, buyNowPending = false, ma
             </h3>
             <div className="flex flex-wrap gap-1">
               {countries.slice(0, 2).map((c) => (
-                <Badge key={c.id} variant="secondary" className="text-xs px-1.5 py-0">
+                <Badge key={c.id} variant="secondary" className="text-sm px-2 py-0.5">
                   {translateCountry(c, language)}
                 </Badge>
               ))}
               {countries.length > 2 && (
-                <Badge variant="secondary" className="text-xs px-1.5 py-0">
+                <Badge variant="secondary" className="text-sm px-2 py-0.5">
                   +{countries.length - 2}
                 </Badge>
               )}

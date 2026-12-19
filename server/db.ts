@@ -345,6 +345,9 @@ export async function getProducts(params: {
       case "price_desc": return sql`${productsCache.price} DESC`;
       case "validity": return sql`${productsCache.validityDays} DESC`;
       case "data": return sql`${productsCache.dataAmount} DESC`;
+      // Usual trip lengths first (5–10 days, then 3–15), cheapest first within each,
+      // so a destination page does not open on a wall of 1-day plans.
+      case "recommended": return sql`CASE WHEN ${productsCache.validityDays} BETWEEN 5 AND 10 THEN 0 WHEN ${productsCache.validityDays} BETWEEN 3 AND 15 THEN 1 ELSE 2 END, ${productsCache.price} ASC`;
       default: return sql`${productsCache.price} ASC`;
     }
   })();

@@ -1,5 +1,4 @@
 import { useParams, Link } from "wouter";
-import { BIG_DATA_MIN_GB, BIG_DATA_SUBTITLE, BIG_DATA_TITLE, pickBigDataPlans } from "@/lib/bigDataPlans";
 import { dataFromName, shortPlanName, unlimitedDailyFromName } from "@/lib/planName";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -118,12 +117,12 @@ function DestProductCard({
             <h3 className="font-medium text-sm text-card-foreground line-clamp-2 group-hover:text-primary transition-colors mb-1.5">{translatedName}</h3>
             <div className="flex flex-wrap gap-1">
               {countries.slice(0, 2).map((c) => (
-                <Badge key={c.id} variant="secondary" className="text-xs px-1.5 py-0">
+                <Badge key={c.id} variant="secondary" className="text-sm px-2 py-0.5">
                   {translateCountry(c, language)}
                 </Badge>
               ))}
               {countries.length > 2 && (
-                <Badge variant="secondary" className="text-xs px-1.5 py-0">+{countries.length - 2}</Badge>
+                <Badge variant="secondary" className="text-sm px-2 py-0.5">+{countries.length - 2}</Badge>
               )}
             </div>
           </div>
@@ -167,7 +166,7 @@ export default function DestinationPage() {
   // Filter state
   const [duration, setDuration] = useState("all");
   const [dataSize, setDataSize] = useState("all");
-  const [sortBy, setSortBy] = useState<"price_asc" | "price_desc" | "validity" | "data">("price_asc");
+  const [sortBy, setSortBy] = useState<"recommended" | "price_asc" | "price_desc" | "validity" | "data">("recommended");
   const [showAll, setShowAll] = useState(false);
 
   // Search keyword for related articles
@@ -226,15 +225,6 @@ export default function DestinationPage() {
     { enabled: !!config, staleTime: 60_000 }
   );
 
-  // Big data plans for this destination, shown above the cheapest-first list
-  const { data: bigDataData } = trpc.products.list.useQuery(
-    { region: config?.region, search: config?.searchQuery, minData: BIG_DATA_MIN_GB, sortBy: "data", limit: 24 },
-    { enabled: !!config, staleTime: 60_000 }
-  );
-  const bigDataPlans = useMemo(
-    () => pickBigDataPlans((bigDataData?.products ?? []) as Record<string, unknown>[], 3),
-    [bigDataData]
-  );
 
   const products = useMemo(() => {
     const fetched = (productsData?.products ?? []) as Record<string, unknown>[];
@@ -439,6 +429,7 @@ export default function DestinationPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="recommended">{langKey === "en" ? "Recommended (common trips)" : langKey === "zh-CN" ? "推荐（常见行程）" : langKey === "ja" ? "おすすめ（よくある日数）" : langKey === "ko" ? "추천 (일반 여행 기간)" : langKey === "th" ? "แนะนำ (ทริปทั่วไป)" : "推薦（常見行程）"}</SelectItem>
               <SelectItem value="price_asc">{langKey === "en" ? "Price: Low to High" : langKey === "zh-CN" ? "价格：低到高" : langKey === "ja" ? "価格：安い順" : langKey === "ko" ? "가격: 낮은 순" : langKey === "th" ? "ราคา: ต่ำ-สูง" : "價格：低至高"}</SelectItem>
               <SelectItem value="price_desc">{langKey === "en" ? "Price: High to Low" : langKey === "zh-CN" ? "价格：高到低" : langKey === "ja" ? "価格：高い順" : langKey === "ko" ? "가격: 높은 순" : langKey === "th" ? "ราคา: สูง-ต่ำ" : "價格：高至低"}</SelectItem>
               <SelectItem value="validity">{langKey === "en" ? "Duration" : langKey === "zh-CN" ? "天数" : langKey === "ja" ? "日数" : langKey === "ko" ? "기간" : langKey === "th" ? "ระยะเวลา" : "天數"}</SelectItem>
@@ -463,18 +454,6 @@ export default function DestinationPage() {
             {langKey === "en" ? `${totalCount} plans` : langKey === "zh-CN" ? `${totalCount} 个方案` : langKey === "ja" ? `${totalCount} 件` : langKey === "ko" ? `${totalCount}개` : langKey === "th" ? `${totalCount} แผน` : `${totalCount} 個方案`}
           </div>
         </div>
-
-        {activeFilters === 0 && sortBy === "price_asc" && bigDataPlans.length > 0 && (
-          <div className="mb-8 rounded-2xl border border-orange-200 bg-orange-50/60 p-4 sm:p-5">
-            <h2 className="text-lg font-bold text-foreground">{BIG_DATA_TITLE[langKey] ?? BIG_DATA_TITLE.en}</h2>
-            <p className="text-sm text-muted-foreground mb-4">{BIG_DATA_SUBTITLE[langKey] ?? BIG_DATA_SUBTITLE.en}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {bigDataPlans.map((p) => (
-                <DestProductCard key={`big-${String(p.productId)}`} product={p} markupPct={markupPct} />
-              ))}
-            </div>
-          </div>
-        )}
 
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
