@@ -131,17 +131,17 @@ function ProductCard({ product, markupPct = 0, photo }: { product: Record<string
         {/* Header */}
         <div className="flex items-start justify-between mb-3">
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-foreground text-sm leading-tight line-clamp-2 mb-1">
+            <h3 className="font-bold text-foreground text-lg leading-snug line-clamp-2 mb-2">
               {translatedName}
             </h3>
             <div className="flex flex-wrap gap-1">
               {countries.slice(0, 3).map((c) => (
-                <Badge key={c.id} variant="secondary" className="text-sm px-2 py-0.5">
+                <Badge key={c.id} variant="secondary" className="text-base font-semibold px-2.5 py-1">
                   {translateCountry(c, language)}
                 </Badge>
               ))}
               {countries.length > 3 && (
-                <Badge variant="secondary" className="text-sm px-2 py-0.5">
+                <Badge variant="secondary" className="text-base font-semibold px-2.5 py-1">
                   +{countries.length - 3}
                 </Badge>
               )}

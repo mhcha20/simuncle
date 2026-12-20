@@ -119,15 +119,15 @@ function DestProductCard({
       <div className="border border-border rounded-xl p-4 hover:border-primary hover:shadow-md transition-all cursor-pointer bg-card group h-full flex flex-col">
         <div className="flex items-start justify-between gap-2 mb-3 flex-1">
           <div className="flex-1 min-w-0">
-            <h3 className="font-medium text-sm text-card-foreground line-clamp-2 group-hover:text-primary transition-colors mb-1.5">{translatedName}</h3>
+            <h3 className="font-bold text-lg leading-snug text-card-foreground line-clamp-2 group-hover:text-primary transition-colors mb-2">{translatedName}</h3>
             <div className="flex flex-wrap gap-1">
               {countries.slice(0, 2).map((c) => (
-                <Badge key={c.id} variant="secondary" className="text-sm px-2 py-0.5">
+                <Badge key={c.id} variant="secondary" className="text-base font-semibold px-2.5 py-1">
                   {translateCountry(c, language)}
                 </Badge>
               ))}
               {countries.length > 2 && (
-                <Badge variant="secondary" className="text-sm px-2 py-0.5">+{countries.length - 2}</Badge>
+                <Badge variant="secondary" className="text-base font-semibold px-2.5 py-1">+{countries.length - 2}</Badge>
               )}
             </div>
           </div>
