@@ -5,7 +5,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { hongKongDay, normalizeSource, PARTNER_SHARE_PCT } from "@shared/source";
+import { hongKongDay, monthsSince, normalizeSource, PARTNER_SHARE_PCT, periodRange, SOURCE_PERIOD_RE } from "@shared/source";
 import { partnerKey, partnerKeyMatches, partnerVersionSetting } from "./partnerKey";
 import { ENV } from "./_core/env";
 import { getSourceStats } from "./sourceStats";
@@ -2415,9 +2415,11 @@ const analyticsRouter = router({
       return { success: true };
     }),
 
-  sourceStats: adminProcedure.query(async () => {
-    return getSourceStats(hongKongDay(new Date(Date.now() - 29 * 86400_000)));
-  }),
+  sourceStats: adminProcedure
+    .input(z.object({ period: z.string().regex(SOURCE_PERIOD_RE).default("30d") }).optional())
+    .query(async ({ input }) => {
+      return getSourceStats(periodRange(input?.period ?? "30d", hongKongDay()));
+    }),
 
   /** Admin: the private stats-page link to send a promo partner. */
   partnerLink: adminProcedure
@@ -2436,24 +2438,30 @@ const analyticsRouter = router({
 
   /** A promo partner's own numbers, for /partner/<source>?key=... (no customer details). */
   partnerStats: publicProcedure
-    .input(z.object({ source: z.string().max(64), key: z.string().max(64) }))
+    .input(z.object({ source: z.string().max(64), key: z.string().max(64), period: z.string().regex(SOURCE_PERIOD_RE).default("30d") }))
     .query(async ({ input }) => {
       const source = normalizeSource(input.source);
       const version = source ? Number((await getSetting(partnerVersionSetting(source))) ?? "1") || 1 : 0;
       if (!source || !partnerKeyMatches(ENV.cookieSecret, source, version, input.key)) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Invalid link" });
       }
-      const [stat] = await getSourceStats(hongKongDay(new Date(Date.now() - 29 * 86400_000)), source);
+      const today = hongKongDay();
+      const range = periodRange(input.period, today);
+      const [stat] = await getSourceStats(range, source);
       return {
         source,
+        period: input.period,
+        from: range.from,
+        to: range.to,
+        months: monthsSince(stat?.firstDay ?? today, today),
         visits: stat?.visits ?? 0,
-        visits30d: stat?.visits30d ?? 0,
+        visitsPeriod: stat?.visitsPeriod ?? 0,
         paidOrders: stat?.paidOrders ?? 0,
-        paidOrders30d: stat?.paidOrders30d ?? 0,
+        paidOrdersPeriod: stat?.paidOrdersPeriod ?? 0,
         revenueHkd: stat?.revenueHkd ?? 0,
-        revenueHkd30d: stat?.revenueHkd30d ?? 0,
+        revenueHkdPeriod: stat?.revenueHkdPeriod ?? 0,
         profitHkd: stat?.profitHkd ?? 0,
-        profitHkd30d: stat?.profitHkd30d ?? 0,
+        profitHkdPeriod: stat?.profitHkdPeriod ?? 0,
         sharePct: PARTNER_SHARE_PCT,
       };
     }),

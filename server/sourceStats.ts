@@ -8,6 +8,7 @@
  */
 import type Stripe from "stripe";
 import { getPaidSourceOrders, getSetting, getSourceVisitTotals } from "./db";
+import { hongKongDay } from "@shared/source";
 
 /** Stripe Hong Kong card pricing, used only when the real fee is unavailable. */
 export const ESTIMATED_FEE_PCT = 0.034;
@@ -77,42 +78,44 @@ async function paidFigures(order: { id: number; totalAmount: string; stripeSessi
 export interface SourceStat {
   source: string;
   visits: number;
-  visits30d: number;
+  /** Figures for the chosen period (see shared/source.ts periodRange). */
+  visitsPeriod: number;
   paidOrders: number;
-  paidOrders30d: number;
+  paidOrdersPeriod: number;
   /** What customers actually paid, after promo codes. */
   revenueHkd: number;
-  revenueHkd30d: number;
+  revenueHkdPeriod: number;
   profitHkd: number;
-  profitHkd30d: number;
+  profitHkdPeriod: number;
   /** True when some fee or amount had to be estimated. */
   estimated: boolean;
   lastOrderAt: Date | null;
+  /** First Hong Kong day with a visit or order. */
+  firstDay: string | null;
 }
 
-/** Stats per promo link, busiest first. `since30d` is a Hong Kong day (YYYY-MM-DD). */
-export async function getSourceStats(since30d: string, onlySource?: string): Promise<SourceStat[]> {
+/** Stats per promo link, busiest first. `range` is Hong Kong days (YYYY-MM-DD), inclusive. */
+export async function getSourceStats(range: { from: string; to: string }, onlySource?: string): Promise<SourceStat[]> {
   const [visitRows, orderRows, hkdRateSetting] = await Promise.all([
-    getSourceVisitTotals(since30d, onlySource),
+    getSourceVisitTotals(range, onlySource),
     getPaidSourceOrders(onlySource),
     getSetting("hkd_rate"),
   ]);
   const hkdRate = parseFloat(hkdRateSetting ?? "") || 7.8;
-  const since30dAt = new Date(`${since30d}T00:00:00+08:00`).getTime();
 
   const stats = new Map<string, SourceStat>();
   const get = (source: string) => {
     let s = stats.get(source);
     if (!s) {
       s = {
-        source, visits: 0, visits30d: 0, paidOrders: 0, paidOrders30d: 0, revenueHkd: 0, revenueHkd30d: 0,
-        profitHkd: 0, profitHkd30d: 0, estimated: false, lastOrderAt: null,
+        source, visits: 0, visitsPeriod: 0, paidOrders: 0, paidOrdersPeriod: 0, revenueHkd: 0, revenueHkdPeriod: 0,
+        profitHkd: 0, profitHkdPeriod: 0, estimated: false, lastOrderAt: null, firstDay: null,
       };
       stats.set(source, s);
     }
     return s;
   };
-  for (const r of visitRows) Object.assign(get(r.source), { visits: r.visits, visits30d: r.visits30d });
+  for (const r of visitRows) Object.assign(get(r.source), { visits: r.visits, visitsPeriod: r.visitsPeriod, firstDay: r.firstDay });
 
   const figures = await Promise.all(orderRows.map((o) => paidFigures(o)));
   orderRows.forEach((o, i) => {
@@ -120,14 +123,16 @@ export async function getSourceStats(since30d: string, onlySource?: string): Pro
     const s = get(o.source);
     const f = figures[i];
     const profit = f.paidHkd - f.feeHkd - orderCostHkd(o.productData, o.quantity, hkdRate);
-    const recent = new Date(o.createdAt).getTime() >= since30dAt;
+    const day = hongKongDay(new Date(o.createdAt));
+    const recent = day >= range.from && day <= range.to;
+    if (!s.firstDay || day < s.firstDay) s.firstDay = day;
     s.paidOrders += 1;
     s.revenueHkd += f.paidHkd;
     s.profitHkd += profit;
     if (recent) {
-      s.paidOrders30d += 1;
-      s.revenueHkd30d += f.paidHkd;
-      s.profitHkd30d += profit;
+      s.paidOrdersPeriod += 1;
+      s.revenueHkdPeriod += f.paidHkd;
+      s.profitHkdPeriod += profit;
     }
     if (f.estimated) s.estimated = true;
     if (!s.lastOrderAt || new Date(o.createdAt) > s.lastOrderAt) s.lastOrderAt = new Date(o.createdAt);
@@ -138,9 +143,9 @@ export async function getSourceStats(since30d: string, onlySource?: string): Pro
     .map((s) => ({
       ...s,
       revenueHkd: round(s.revenueHkd),
-      revenueHkd30d: round(s.revenueHkd30d),
+      revenueHkdPeriod: round(s.revenueHkdPeriod),
       profitHkd: round(s.profitHkd),
-      profitHkd30d: round(s.profitHkd30d),
+      profitHkdPeriod: round(s.profitHkdPeriod),
     }))
     .sort((a, b) => b.paidOrders - a.paidOrders || b.visits - a.visits);
 }

@@ -1051,21 +1051,27 @@ export async function getProductSalesCounts(productIds: string[]): Promise<Recor
 
 /** Visits per promo link: all time and since `since30d` (YYYY-MM-DD, Hong Kong). */
 export async function getSourceVisitTotals(
-  since30d: string,
+  range: { from: string; to: string },
   onlySource?: string,
-): Promise<{ source: string; visits: number; visits30d: number }[]> {
+): Promise<{ source: string; visits: number; visitsPeriod: number; firstDay: string | null }[]> {
   const db = await getDb();
   if (!db) return [];
   const rows = await db
     .select({
       source: sourceVisits.source,
       visits: sql<number>`SUM(${sourceVisits.visits})`,
-      visits30d: sql<number>`SUM(CASE WHEN ${sourceVisits.day} >= ${since30d} THEN ${sourceVisits.visits} ELSE 0 END)`,
+      visitsPeriod: sql<number>`SUM(CASE WHEN ${sourceVisits.day} >= ${range.from} AND ${sourceVisits.day} <= ${range.to} THEN ${sourceVisits.visits} ELSE 0 END)`,
+      firstDay: sql<string | null>`MIN(${sourceVisits.day})`,
     })
     .from(sourceVisits)
     .where(onlySource ? eq(sourceVisits.source, onlySource) : undefined)
     .groupBy(sourceVisits.source);
-  return rows.map((r) => ({ source: r.source, visits: Number(r.visits ?? 0), visits30d: Number(r.visits30d ?? 0) }));
+  return rows.map((r) => ({
+    source: r.source,
+    visits: Number(r.visits ?? 0),
+    visitsPeriod: Number(r.visitsPeriod ?? 0),
+    firstDay: r.firstDay ? String(r.firstDay) : null,
+  }));
 }
 
 /** Paid (not refunded) orders that came from a promo link. */
