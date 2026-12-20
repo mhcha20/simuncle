@@ -30,6 +30,7 @@ import { getLoginUrl } from "@/const";
 import { encodeProductSlug } from "@shared/productSlug";
 import { trackAddToCart } from "@/lib/gtm";
 import { planFit } from "@/lib/pickWords";
+import { TopPicks } from "@/components/TopPicks";
 
 const REGIONS = ["Asia", "Middle East", "Europe", "North America", "South America", "Africa", "Oceania", "Asia Pacific", "Caribbean", "Worldwide"];
 
@@ -853,6 +854,11 @@ export default function Products() {
             </div>
           )}
         </div>
+
+        {/* One country picked: three ready-made picks above the full list */}
+        {countries.length === 1 && /^[A-Za-z]{2}$/.test(countries[0]) && page === 0 && !search && dataSize === "all" && duration === "all" && !topUpOnly && (
+          <TopPicks key={countries[0]} country={countries[0]} markupPct={markupPct} />
+        )}
 
         {/* Big data plans */}
         {bigDataPlans.length > 0 && (

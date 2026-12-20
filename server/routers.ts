@@ -10,7 +10,7 @@ import { partnerKey, partnerKeyMatches, partnerVersionSetting } from "./partnerK
 import { ENV } from "./_core/env";
 import { getSourceStats } from "./sourceStats";
 import { pickTopPlans, type PickKind } from "@shared/topPicks";
-import { destinationCountryCode, tripDaysForDestination } from "@shared/tripLength";
+import { destinationCountryCode, tripDaysForCountry, tripDaysForDestination } from "@shared/tripLength";
 import { DEST_MAP } from "@shared/destinations";
 import {
   addCartItem,
@@ -247,30 +247,34 @@ const productsRouter = router({
 
   // Destination page: three plans picked for the visitor (shared/topPicks.ts)
   topPicks: publicProcedure
-    .input(z.object({ destination: z.string().max(64) }))
+    // A destination page (slug) or the plans page with one country picked (ISO code).
+    .input(z.object({ destination: z.string().max(64).optional(), country: z.string().regex(/^[A-Za-z]{2}$/).optional() }))
     .query(async ({ input }) => {
-      const config = DEST_MAP[input.destination.toLowerCase()];
-      if (!config) return { picks: [], targetDays: 0 };
-      const cached = topPicksCache.get(config.slug);
+      const config = input.destination ? DEST_MAP[input.destination.toLowerCase()] : undefined;
+      const code = input.country?.toUpperCase();
+      if (!config && !code) return { picks: [], targetDays: 0 };
+      const key = config ? config.slug : `country:${code}`;
+      const cached = topPicksCache.get(key);
       if (cached && cached.at > Date.now() - 10 * 60_000) return cached.value;
-      const trip = tripDaysForDestination(config);
+      const trip = config ? tripDaysForDestination(config) : tripDaysForCountry(code!);
       const targetDays = Math.round((trip.min + trip.max) / 2);
       const { products } = await getProducts({
-        region: config.region,
-        search: config.searchQuery,
+        ...(config ? { region: config.region, search: config.searchQuery } : { country: code }),
         minDays: trip.min,
         maxDays: trip.max,
         limit: 1000,
         sortBy: "price_asc",
       });
       const sales = await getProductSalesCounts(products.map((p) => String(p.productId)));
-      const picks = pickTopPlans(products, targetDays, sales, destinationCountryCode(config), config.region).map((pick) => ({
+      const countryCode = config ? destinationCountryCode(config) : code;
+      const picks = pickTopPlans(products, targetDays, sales, countryCode, config?.region).map((pick) => ({
         kind: pick.kind,
         bySales: pick.bySales,
         product: pick.plan,
       }));
       const value = { picks, targetDays };
-      topPicksCache.set(config.slug, { at: Date.now(), value });
+      if (topPicksCache.size > 500) topPicksCache.clear();
+      topPicksCache.set(key, { at: Date.now(), value });
       return value;
     }),
 

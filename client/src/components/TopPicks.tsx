@@ -15,11 +15,14 @@ import { encodeProductSlug } from "@shared/productSlug";
  * of data), so most people can buy without comparing every plan (shared/topPicks.ts).
  * Renders nothing when there is nothing to pick; the page then opens the full list.
  */
-export function TopPicks({ destination, markupPct }: { destination: string; markupPct: number }) {
+export function TopPicks({ destination, country, markupPct }: { destination?: string; country?: string; markupPct: number }) {
   const { language } = useLanguage();
   const { formatPrice } = useCurrency();
   const w = pickWords(language);
-  const { data, isLoading } = trpc.products.topPicks.useQuery({ destination }, { staleTime: 5 * 60_000 });
+  const { data, isLoading } = trpc.products.topPicks.useQuery(
+    destination ? { destination } : { country },
+    { staleTime: 5 * 60_000, enabled: Boolean(destination || country) },
+  );
 
   if (isLoading) {
     return (
