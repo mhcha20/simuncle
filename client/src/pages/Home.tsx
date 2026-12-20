@@ -34,6 +34,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { useCurrency } from "@/hooks/useCurrency";
 import { encodeProductSlug } from "@shared/productSlug";
 import { HowItWorks } from "@/components/HowItWorks";
+import { planFit } from "@/lib/pickWords";
 
 const REGION_CONFIG = [
   { key: "Asia", img: "/destinations/region-asia.webp" },
@@ -110,6 +111,7 @@ function ProductCard({ product, markupPct = 0, photo }: { product: Record<string
         ? (language === "en" ? `+ ${homeThrottleSpeed} Unlimited` : language === "zh-CN" ? `+ 降速${homeThrottleSpeed}不限量` : language === "ja" ? `+ 低速${homeThrottleSpeed}無制限` : language === "ko" ? `+ ${homeThrottleSpeed} 무제한` : language === "th" ? `+ ${homeThrottleSpeed} ไม่จำกัด` : `+ 降速${homeThrottleSpeed}不限量`)
         : (language === "en" ? "+ Unlimited" : language === "zh-CN" ? "+ 降速不限量" : language === "ja" ? "+ 低速無制限" : language === "ko" ? "+ 속도 제한 무제한" : language === "th" ? "+ ไม่จำกัด" : "+ 降速不限量"))
     : null;
+  const fit = planFit(product, language);
   const validityDays = Number(product.validityDays ?? 0);
   const countries = (product.countries as { id: string; name: string }[]) ?? [];
   const customName = (product as Record<string, unknown>).customName as string | null | undefined;
@@ -161,7 +163,7 @@ function ProductCard({ product, markupPct = 0, photo }: { product: Record<string
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-2 mb-4">
+        <div className="grid grid-cols-2 gap-2 mb-4">
           <div className="bg-muted rounded-lg p-2 text-center">
             <div className="text-sm font-bold text-foreground">
               {dataDisplayLabel}
@@ -179,19 +181,14 @@ function ProductCard({ product, markupPct = 0, photo }: { product: Record<string
             <div className="text-sm font-bold text-foreground">{validityDays}</div>
             <div className="text-xs text-muted-foreground">{t.common.days}</div>
           </div>
-          <div className="bg-muted rounded-lg p-2 text-center">
-            <div className="text-sm font-bold text-foreground truncate">
-              {String(product.networkType ?? "4G")}
-            </div>
-            <div className="text-xs text-muted-foreground">{t.products.network}</div>
-          </div>
         </div>
+        {fit && <p className="text-sm text-muted-foreground -mt-2 mb-4">{fit}</p>}
 
         {/* CTA */}
         <div className="mt-auto">
           <Link href={`/products/${encodeProductSlug(String(product.productId ?? ""))}`}>
-            <Button className="w-full bg-primary hover:bg-primary/90 text-white text-sm h-9 group-hover:shadow-sm transition-shadow">
-              {t.products.viewDetails}
+            <Button className="w-full bg-primary hover:bg-primary/90 text-white text-base font-bold h-11 group-hover:shadow-sm transition-shadow">
+              {t.products.buyNow}
             </Button>
           </Link>
         </div>

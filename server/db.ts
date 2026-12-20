@@ -1037,6 +1037,18 @@ export async function recordSourceVisit(source: string, day: string) {
     .onDuplicateKeyUpdate({ set: { visits: sql`${sourceVisits.visits} + 1` } });
 }
 
+/** Paid orders per product (for "most popular" picks). */
+export async function getProductSalesCounts(productIds: string[]): Promise<Record<string, number>> {
+  const db = await getDb();
+  if (!db || productIds.length === 0) return {};
+  const rows = await db
+    .select({ productId: orders.productId, n: sql<number>`COUNT(*)` })
+    .from(orders)
+    .where(and(inArray(orders.productId, productIds), inArray(orders.status, ["paid", "processing", "completed"])))
+    .groupBy(orders.productId);
+  return Object.fromEntries(rows.map((r) => [r.productId, Number(r.n ?? 0)]));
+}
+
 /** Visits per promo link: all time and since `since30d` (YYYY-MM-DD, Hong Kong). */
 export async function getSourceVisitTotals(
   since30d: string,

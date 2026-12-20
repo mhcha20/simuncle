@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import { getLoginUrl } from "@/const";
 import { encodeProductSlug } from "@shared/productSlug";
 import { trackAddToCart } from "@/lib/gtm";
+import { planFit } from "@/lib/pickWords";
 
 const REGIONS = ["Asia", "Middle East", "Europe", "North America", "South America", "Africa", "Oceania", "Asia Pacific", "Caribbean", "Worldwide"];
 
@@ -111,6 +112,7 @@ function ProductCard({ product, onAddToCart, onBuyNow, buyNowPending = false, ma
     : rawDataAmount != null && rawDataAmount > 0
     ? `${rawDataAmount}${dataUnit}`
     : (dataFromName(product.name) ?? unlimitedDailyFromName(product.name, language) ?? "N/A");
+  const fit = planFit(product, language);
   const validityDays = Number(product.validityDays ?? 0);
   const countries = (product.countries as { id: string; name: string }[]) ?? [];
   const customName = (product as Record<string, unknown>).customName as string | null | undefined;
@@ -176,9 +178,9 @@ function ProductCard({ product, onAddToCart, onBuyNow, buyNowPending = false, ma
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 mb-4">
+        <div className="grid grid-cols-2 gap-2 mb-4">
           <div className="bg-muted rounded-lg p-2 text-center">
-            <div className="text-sm font-bold text-foreground">{dataDisplayLabel}</div>
+            <div className="text-base font-bold text-foreground">{dataDisplayLabel}</div>
             {isDailyPlan && (
               <div className="text-xs font-medium text-amber-600">{language === "en" ? "per day" : language === "zh-CN" ? "每日" : language === "ja" ? "毎日" : language === "ko" ? "매일" : language === "th" ? "ต่อวัน" : "每日"}</div>
             )}
@@ -200,11 +202,8 @@ function ProductCard({ product, onAddToCart, onBuyNow, buyNowPending = false, ma
             <div className="text-sm font-bold text-foreground">{validityDays}</div>
             <div className="text-xs text-muted-foreground">{t.common.days}</div>
           </div>
-          <div className="bg-muted rounded-lg p-2 text-center">
-            <div className="text-xs font-bold text-foreground truncate">{String(product.networkType ?? "4G")}</div>
-            <div className="text-xs text-muted-foreground">{t.products.network}</div>
-          </div>
         </div>
+        {fit && <p className="text-sm text-muted-foreground -mt-2 mb-4">{fit}</p>}
 
         <div className="flex flex-col gap-2 mt-auto">
           {isTopUpPlan && (
@@ -212,23 +211,10 @@ function ProductCard({ product, onAddToCart, onBuyNow, buyNowPending = false, ma
               ⚡ {t.products.topupOnlyNote}
             </div>
           )}
-          <div className="flex gap-2">
-            <Link href={`/products/${encodeProductSlug(String(product.productId ?? ""))}`} className="flex-1">
-              <Button variant="outline" className="w-full text-sm h-9 border-primary/30 text-primary hover:bg-primary/5">
-                {t.products.viewDetails}
-              </Button>
-            </Link>
-            <Button
-              variant="outline"
-              className="flex-1 text-sm h-9 border-primary/40 text-primary hover:bg-primary/5"
-              onClick={() => !isTopUpPlan && onAddToCart(product)}
-              disabled={isTopUpPlan}
-            >
-              {t.products.addToCart}
-            </Button>
-          </div>
+          {/* One button (owner, 2026-12-20: too many choices). Buy now opens the plan page,
+              which has the cart button for people buying several. */}
           <Button
-            className="w-full bg-primary hover:bg-primary/90 text-white text-sm h-9"
+            className="w-full bg-primary hover:bg-primary/90 text-white text-base font-bold h-11"
             disabled={buyNowPending || isTopUpPlan}
             onClick={() => onBuyNow(product)}
           >

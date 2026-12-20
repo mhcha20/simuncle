@@ -68,8 +68,13 @@ const DESTINATION_COUNTRY: Record<string, string> = {
   uk: "GB", canada: "CA",
 };
 
+/** ISO code of the country a destination page is about (undefined for region pages). */
+export function destinationCountryCode(dest: { slug: string; countryCode?: string }): string | undefined {
+  return dest.countryCode ?? DESTINATION_COUNTRY[dest.slug];
+}
+
 export function tripDaysForDestination(dest: { slug: string; countryCode?: string; region?: string }): TripDays {
-  const code = dest.countryCode ?? DESTINATION_COUNTRY[dest.slug];
+  const code = destinationCountryCode(dest);
   if (code) return tripDaysForCountry(code);
   if (dest.region) return tripDaysForRegion(dest.region);
   return DEFAULT_TRIP;

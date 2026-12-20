@@ -18,6 +18,8 @@ import {
 import { MapPin, Wifi, Clock, ChevronRight, Star, Shield, Zap, BookOpen, SlidersHorizontal, X } from "lucide-react";
 import { useState, useMemo } from "react";
 import NotFound from "./NotFound";
+import { TopPicks } from "@/components/TopPicks";
+import { pickWords, planFit } from "@/lib/pickWords";
 import { translatePlanName, translateCountry } from "@/lib/countryNames";
 import { toDisplayChinese } from "@/lib/zhConvert";
 import { encodeProductSlug } from "@shared/productSlug";
@@ -104,6 +106,7 @@ function DestProductCard({
         : (language === "en" ? "+ Unlimited" : language === "zh-CN" ? "+ 降速不限量" : language === "ja" ? "+ 低速無制限" : language === "ko" ? "+ 속도 제한 무제한" : language === "th" ? "+ ไม่จำกัด" : "+ 降速不限量"))
     : null;
 
+  const fit = planFit(product, language);
   const validityDays = Number(product.validityDays ?? 0);
   const days = `${validityDays} ${language === "en" ? "days" : language === "zh-CN" ? "天" : language === "ja" ? "日" : language === "ko" ? "일" : language === "th" ? "วัน" : "天"}`;
 
@@ -136,9 +139,9 @@ function DestProductCard({
             <div className="text-xs text-muted-foreground">{currency.code}</div>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2 mt-auto">
+        <div className="grid grid-cols-2 gap-2 mt-auto">
           <div className="bg-muted rounded-lg p-2 text-center">
-            <div className="text-xs font-bold text-foreground">{dataLabel}</div>
+            <div className="text-base font-bold text-foreground">{dataLabel}</div>
             {isDailyPlan
               ? <div className="text-xs text-amber-600">{language === "en" ? "per day" : language === "zh-CN" ? "每日" : language === "ja" ? "毎日" : language === "ko" ? "매일" : language === "th" ? "ต่อวัน" : "每日"}</div>
               : <div className="text-xs text-muted-foreground">{language === "en" ? "Data" : language === "zh-CN" ? "流量" : language === "ja" ? "データ" : language === "ko" ? "데이터" : language === "th" ? "ข้อมูล" : "數據"}</div>
@@ -148,14 +151,11 @@ function DestProductCard({
             )}
           </div>
           <div className="bg-muted rounded-lg p-2 text-center">
-            <div className="text-xs font-bold text-foreground">{validityDays}</div>
+            <div className="text-base font-bold text-foreground">{validityDays}</div>
             <div className="text-xs text-muted-foreground">{language === "en" ? "Days" : language === "zh-CN" ? "天" : language === "ja" ? "日" : language === "ko" ? "일" : language === "th" ? "วัน" : "天"}</div>
           </div>
-          <div className="bg-muted rounded-lg p-2 text-center">
-            <div className="text-xs font-bold text-foreground truncate">{String(product.networkType ?? "4G")}</div>
-            <div className="text-xs text-muted-foreground">{language === "en" ? "Network" : language === "zh-CN" ? "网络" : language === "ja" ? "ネット" : language === "ko" ? "네트워크" : language === "th" ? "เครือข่าย" : "網絡"}</div>
-          </div>
         </div>
+        {fit && <p className="text-sm text-muted-foreground mt-2">{fit}</p>}
       </div>
     </Link>
   );
@@ -173,6 +173,9 @@ export default function DestinationPage() {
   const [dataSize, setDataSize] = useState("all");
   const [sortBy, setSortBy] = useState<"recommended" | "price_asc" | "price_desc" | "validity" | "data">("recommended");
   const [showAll, setShowAll] = useState(false);
+  // The full plan list is folded away under "睇晒全部方案" when there are picks at the top
+  // (owner, 2026-12-20: too many choices, customers leave before choosing).
+  const [listOpen, setListOpen] = useState(false);
 
   // Search keyword for related articles
   const articleSearchKeyword = useMemo(() => {
@@ -224,6 +227,13 @@ export default function DestinationPage() {
   // Same setting the rest of the site and checkout use (was "markup_pct", which does not exist, so prices showed without markup)
   const markupPct = parseFloat(settings?.["markup_percentage"] ?? "0");
   const { formatPrice } = useCurrency();
+
+  const picksQuery = trpc.products.topPicks.useQuery(
+    { destination: destination ?? "" },
+    { enabled: !!config, staleTime: 5 * 60_000 }
+  );
+  const hasPicks = (picksQuery.data?.picks.length ?? 0) > 0;
+  const showList = listOpen || (picksQuery.isFetched && !hasPicks);
 
   // Fetch related articles
   const { data: relatedArticles } = trpc.articles.search.useQuery(
@@ -358,9 +368,9 @@ export default function DestinationPage() {
 
       {/* Hero Section */}
       <div className="bg-gradient-to-br from-primary/10 via-background to-background border-b border-border">
-        <div className="container py-12 md:py-16">
+        <div className="container py-6 md:py-16">
           {/* Breadcrumb */}
-          <nav className="flex items-center gap-1 text-sm text-muted-foreground mb-6">
+          <nav className="flex items-center gap-1 text-sm text-muted-foreground mb-4 md:mb-6">
             <Link href="/" className="hover:text-primary transition-colors">{langKey === "en" ? "Home" : langKey === "zh-CN" ? "首页" : langKey === "ja" ? "ホーム" : langKey === "ko" ? "홈" : langKey === "th" ? "หน้าแรก" : "首頁"}</Link>
             <ChevronRight className="w-3 h-3" />
             <Link href="/products" className="hover:text-primary transition-colors">{langKey === "en" ? "eSIM Plans" : langKey === "zh-CN" ? "eSIM 方案" : langKey === "ja" ? "eSIM プラン" : langKey === "ko" ? "eSIM 요금제" : langKey === "th" ? "แผน eSIM" : "eSIM 方案"}</Link>
@@ -369,15 +379,15 @@ export default function DestinationPage() {
           </nav>
 
           <div className="flex items-start gap-4">
-            <span className="text-5xl md:text-6xl">{config.emoji}</span>
+            <span className="text-4xl md:text-6xl">{config.emoji}</span>
             <div>
-              <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">{title}</h1>
-              <p className="text-muted-foreground text-base md:text-lg max-w-2xl">{description}</p>
+              <h1 className="text-2xl md:text-4xl font-bold text-foreground mb-2 md:mb-3">{title}</h1>
+              <p className="hidden md:block text-muted-foreground text-lg max-w-2xl">{description}</p>
             </div>
           </div>
 
           {/* Highlights */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-8">
+          <div className="hidden md:grid grid-cols-4 gap-3 mt-8">
             {highlights.map((h, i) => (
               <div key={i} className="flex items-center gap-2 bg-background/80 border border-border rounded-lg p-3">
                 {i === 0 && <Wifi className="w-4 h-4 text-primary shrink-0" />}
@@ -392,7 +402,21 @@ export default function DestinationPage() {
       </div>
 
       {/* Products Section */}
-      <div className="container py-10">
+      <div className="container py-6 md:py-10">
+        <TopPicks destination={destination ?? ""} markupPct={markupPct} />
+        {hasPicks && (
+          <div className="text-center mb-6">
+            <Button
+              variant="outline"
+              className="h-12 px-6 text-base font-semibold border-2 border-primary/40 text-primary hover:bg-primary/5"
+              onClick={() => setListOpen((v) => !v)}
+            >
+              {listOpen ? pickWords(language).hideAll : pickWords(language).showAll(totalCount)}
+              <ChevronRight className={`w-4 h-4 ml-1 transition-transform ${listOpen ? "-rotate-90" : "rotate-90"}`} />
+            </Button>
+          </div>
+        )}
+        {showList && (<>
         {/* Filter Bar: a white card so it stands out from the page; on wider screens it
             stays under the menu while scrolling (owner, 2026-12-19: "filtering is not easy to see") */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-6 bg-white border border-border shadow-md rounded-2xl p-3 sm:p-4 sm:sticky sm:top-[4.5rem] z-30">
@@ -496,6 +520,7 @@ export default function DestinationPage() {
             )}
           </>
         )}
+        </>)}
       </div>
 
       {/* FAQ Section */}

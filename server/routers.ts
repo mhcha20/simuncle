@@ -9,6 +9,9 @@ import { hongKongDay, normalizeSource, PARTNER_SHARE_PCT } from "@shared/source"
 import { partnerKey, partnerKeyMatches, partnerVersionSetting } from "./partnerKey";
 import { ENV } from "./_core/env";
 import { getSourceStats } from "./sourceStats";
+import { pickTopPlans, type PickKind } from "@shared/topPicks";
+import { destinationCountryCode, tripDaysForDestination } from "@shared/tripLength";
+import { DEST_MAP } from "@shared/destinations";
 import {
   addCartItem,
   adminListProducts,
@@ -46,6 +49,7 @@ import {
   getPushSubscriptionByUser,
   adminListOrders,
   recordSourceVisit,
+  getProductSalesCounts,
   adminGetOrderById,
   adminDeleteOrder,
   getCustomerEmailByUserId,
@@ -198,6 +202,8 @@ Key facts:
 });
 
 // ---- Products Router ----
+const topPicksCache = new Map<string, { at: number; value: { picks: { kind: PickKind; bySales: boolean; product: Awaited<ReturnType<typeof getProducts>>["products"][number] }[]; targetDays: number } }>();
+
 const productsRouter = router({
   list: publicProcedure
     .input(
@@ -238,6 +244,35 @@ const productsRouter = router({
     );
     return { products: picks.filter((p): p is NonNullable<typeof p> => p !== null) };
   }),
+
+  // Destination page: three plans picked for the visitor (shared/topPicks.ts)
+  topPicks: publicProcedure
+    .input(z.object({ destination: z.string().max(64) }))
+    .query(async ({ input }) => {
+      const config = DEST_MAP[input.destination.toLowerCase()];
+      if (!config) return { picks: [], targetDays: 0 };
+      const cached = topPicksCache.get(config.slug);
+      if (cached && cached.at > Date.now() - 10 * 60_000) return cached.value;
+      const trip = tripDaysForDestination(config);
+      const targetDays = Math.round((trip.min + trip.max) / 2);
+      const { products } = await getProducts({
+        region: config.region,
+        search: config.searchQuery,
+        minDays: trip.min,
+        maxDays: trip.max,
+        limit: 1000,
+        sortBy: "price_asc",
+      });
+      const sales = await getProductSalesCounts(products.map((p) => String(p.productId)));
+      const picks = pickTopPlans(products, targetDays, sales, destinationCountryCode(config), config.region).map((pick) => ({
+        kind: pick.kind,
+        bySales: pick.bySales,
+        product: pick.plan,
+      }));
+      const value = { picks, targetDays };
+      topPicksCache.set(config.slug, { at: Date.now(), value });
+      return value;
+    }),
 
   getById: publicProcedure
     .input(z.object({ productId: z.string() }))

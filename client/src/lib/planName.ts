@@ -54,7 +54,8 @@ const REGIONS: Array<[RegExp, Record<Language, string>, boolean?]> = [
   [/global|world/i, { "zh-TW": "全球", "zh-CN": "全球", en: "Global", ja: "グローバル", ko: "글로벌", th: "ทั่วโลก" }],
 ];
 
-const AMOUNT = String.raw`(\d+(?:\.\d+)?)\s*(GB|MB|TB)`;
+// "(?!ps)": "10Mbps" is a speed, not 10 MB of data.
+const AMOUNT = String.raw`(\d+(?:\.\d+)?)\s*(GB|MB|TB)(?!ps)`;
 const DAILY_RE = new RegExp(`${AMOUNT}\\s*(?:high\\s*speed\\s*)?\\/\\s*(?:natural\\s+)?day|daily\\s+${AMOUNT}`, "i");
 const FIXED_RE = new RegExp(`${AMOUNT}(?!\\s*(?:high\\s*speed\\s*)?\\/\\s*(?:natural\\s+)?day)`, "i");
 
