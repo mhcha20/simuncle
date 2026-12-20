@@ -5,9 +5,10 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { hongKongDay, normalizeSource } from "@shared/source";
+import { hongKongDay, normalizeSource, PARTNER_SHARE_PCT } from "@shared/source";
 import { partnerKey, partnerKeyMatches, partnerVersionSetting } from "./partnerKey";
 import { ENV } from "./_core/env";
+import { getSourceStats } from "./sourceStats";
 import {
   addCartItem,
   adminListProducts,
@@ -44,7 +45,6 @@ import {
   getAllPushSubscriptions,
   getPushSubscriptionByUser,
   adminListOrders,
-  getSourceStats,
   recordSourceVisit,
   adminGetOrderById,
   adminDeleteOrder,
@@ -2413,6 +2413,9 @@ const analyticsRouter = router({
         paidOrders30d: stat?.paidOrders30d ?? 0,
         revenueHkd: stat?.revenueHkd ?? 0,
         revenueHkd30d: stat?.revenueHkd30d ?? 0,
+        profitHkd: stat?.profitHkd ?? 0,
+        profitHkd30d: stat?.profitHkd30d ?? 0,
+        sharePct: PARTNER_SHARE_PCT,
       };
     }),
 

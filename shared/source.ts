@@ -5,6 +5,9 @@
  */
 export const SOURCE_DAYS = 30;
 
+/** Share of the profit that goes to the promo partner (owner and partner split 50/50). */
+export const PARTNER_SHARE_PCT = 50;
+
 /** "Milk " → "milk"; anything that is not 1–32 letters, digits, "-" or "_" → null. */
 export function normalizeSource(raw: unknown): string | null {
   if (typeof raw !== "string") return null;

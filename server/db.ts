@@ -1037,22 +1037,14 @@ export async function recordSourceVisit(source: string, day: string) {
     .onDuplicateKeyUpdate({ set: { visits: sql`${sourceVisits.visits} + 1` } });
 }
 
-export interface SourceStat {
-  source: string;
-  visits: number;
-  visits30d: number;
-  paidOrders: number;
-  revenueHkd: number;
-  paidOrders30d: number;
-  revenueHkd30d: number;
-  lastOrderAt: Date | null;
-}
-
-/** Visits and paid orders per promo link, busiest first. */
-export async function getSourceStats(since30d: string, onlySource?: string): Promise<SourceStat[]> {
+/** Visits per promo link: all time and since `since30d` (YYYY-MM-DD, Hong Kong). */
+export async function getSourceVisitTotals(
+  since30d: string,
+  onlySource?: string,
+): Promise<{ source: string; visits: number; visits30d: number }[]> {
   const db = await getDb();
   if (!db) return [];
-  const visitRows = await db
+  const rows = await db
     .select({
       source: sourceVisits.source,
       visits: sql<number>`SUM(${sourceVisits.visits})`,
@@ -1061,15 +1053,23 @@ export async function getSourceStats(since30d: string, onlySource?: string): Pro
     .from(sourceVisits)
     .where(onlySource ? eq(sourceVisits.source, onlySource) : undefined)
     .groupBy(sourceVisits.source);
-  const since30dAt = new Date(`${since30d}T00:00:00+08:00`);
-  const orderRows = await db
+  return rows.map((r) => ({ source: r.source, visits: Number(r.visits ?? 0), visits30d: Number(r.visits30d ?? 0) }));
+}
+
+/** Paid (not refunded) orders that came from a promo link. */
+export async function getPaidSourceOrders(onlySource?: string) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
     .select({
+      id: orders.id,
       source: orders.source,
-      paidOrders: sql<number>`COUNT(*)`,
-      revenueHkd: sql<number>`SUM(${orders.totalAmount})`,
-      paidOrders30d: sql<number>`SUM(CASE WHEN ${orders.createdAt} >= ${since30dAt} THEN 1 ELSE 0 END)`,
-      revenueHkd30d: sql<number>`SUM(CASE WHEN ${orders.createdAt} >= ${since30dAt} THEN ${orders.totalAmount} ELSE 0 END)`,
-      lastOrderAt: sql<Date | null>`MAX(${orders.createdAt})`,
+      createdAt: orders.createdAt,
+      quantity: orders.quantity,
+      totalAmount: orders.totalAmount,
+      productData: orders.productData,
+      stripeSessionId: orders.stripeSessionId,
+      stripePaymentIntentId: orders.stripePaymentIntentId,
     })
     .from(orders)
     .where(
@@ -1077,32 +1077,7 @@ export async function getSourceStats(since30d: string, onlySource?: string): Pro
         onlySource ? eq(orders.source, onlySource) : isNotNull(orders.source),
         inArray(orders.status, ["paid", "processing", "completed"]),
       ),
-    )
-    .groupBy(orders.source);
-  const stats = new Map<string, SourceStat>();
-  const get = (source: string) => {
-    let s = stats.get(source);
-    if (!s) {
-      s = { source, visits: 0, visits30d: 0, paidOrders: 0, revenueHkd: 0, paidOrders30d: 0, revenueHkd30d: 0, lastOrderAt: null };
-      stats.set(source, s);
-    }
-    return s;
-  };
-  for (const r of visitRows) {
-    const s = get(r.source);
-    s.visits = Number(r.visits ?? 0);
-    s.visits30d = Number(r.visits30d ?? 0);
-  }
-  for (const r of orderRows) {
-    if (!r.source) continue;
-    const s = get(r.source);
-    s.paidOrders = Number(r.paidOrders ?? 0);
-    s.revenueHkd = Math.round(Number(r.revenueHkd ?? 0));
-    s.paidOrders30d = Number(r.paidOrders30d ?? 0);
-    s.revenueHkd30d = Math.round(Number(r.revenueHkd30d ?? 0));
-    s.lastOrderAt = r.lastOrderAt ? new Date(r.lastOrderAt) : null;
-  }
-  return [...stats.values()].sort((a, b) => b.paidOrders - a.paidOrders || b.visits - a.visits);
+    );
 }
 
 export async function getTopSearches(limit = 20): Promise<{ query: string; countryCode: string | null; count: number }[]> {

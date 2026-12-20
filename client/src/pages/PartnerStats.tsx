@@ -44,10 +44,10 @@ export default function PartnerStats() {
           <p className="text-muted-foreground">載入中…</p>
         ) : (
           <>
-            <Section title="最近 30 日" visits={s.visits30d} orders={s.paidOrders30d} revenue={s.revenueHkd30d} />
-            <Section title="總共" visits={s.visits} orders={s.paidOrders} revenue={s.revenueHkd} />
+            <Section title="最近 30 日" visits={s.visits30d} orders={s.paidOrders30d} revenue={s.revenueHkd30d} profit={s.profitHkd30d} sharePct={s.sharePct} />
+            <Section title="總共" visits={s.visits} orders={s.paidOrders} revenue={s.revenueHkd} profit={s.profitHkd} sharePct={s.sharePct} />
             <p className="text-sm text-muted-foreground mt-4 leading-relaxed">
-              「瀏覽」係經你條連結入嚟嘅次數；「已付款訂單」係嗰啲客人 30 日內喺網站付款嘅訂單。數字會即時更新，重新整理頁面就睇到最新。
+              「瀏覽」係經你條連結入嚟嘅次數；「已付款訂單」係嗰啲客人 30 日內喺網站付款嘅訂單；「營業額」係客人扣優惠碼後實際付款；「利潤」係營業額扣除 Stripe 手續費同 eSIM 成本；退款嘅單唔計。數字會即時更新，重新整理頁面就睇到最新。
             </p>
           </>
         )}
@@ -56,24 +56,32 @@ export default function PartnerStats() {
   );
 }
 
-function Section({ title, visits, orders, revenue }: { title: string; visits: number; orders: number; revenue: number }) {
+const hkd = (n: number) => `HK$${n.toLocaleString("en-HK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function Section({ title, visits, orders, revenue, profit, sharePct }: {
+  title: string; visits: number; orders: number; revenue: number; profit: number; sharePct: number;
+}) {
   return (
-    <div className="mb-5">
+    <div className="mb-6">
       <h2 className="font-semibold text-foreground mb-2">{title}</h2>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Stat label="瀏覽" value={visits.toLocaleString()} />
         <Stat label="已付款訂單" value={orders.toLocaleString()} />
-        <Stat label="營業額" value={`HK$${revenue.toLocaleString()}`} />
+        <Stat label="營業額" value={hkd(revenue)} />
+        <Stat label="利潤" value={hkd(profit)} />
+        <div className="col-span-2">
+          <Stat label={`你應得（利潤 ${sharePct}%）`} value={hkd((profit * sharePct) / 100)} highlight />
+        </div>
       </div>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <Card>
-      <CardContent className="py-4 px-3 text-center">
-        <div className="text-xl sm:text-2xl font-bold text-primary">{value}</div>
+    <Card className={highlight ? "border-2 border-[#ea622a] bg-[#ea622a]/10 h-full" : "h-full"}>
+      <CardContent className="py-4 px-1 sm:px-3 text-center">
+        <div className={`${highlight ? "text-xl text-[#ea622a]" : "text-base text-primary"} sm:text-2xl font-bold whitespace-nowrap`}>{value}</div>
         <div className="text-sm text-muted-foreground mt-1">{label}</div>
       </CardContent>
     </Card>
