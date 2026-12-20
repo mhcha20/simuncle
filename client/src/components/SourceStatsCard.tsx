@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
 
@@ -5,12 +6,31 @@ import { trpc } from "@/lib/trpc";
 export function SourceStatsCard() {
   const statsQuery = trpc.analytics.sourceStats.useQuery();
   const rows = statsQuery.data ?? [];
+  const linkMutation = trpc.analytics.partnerLink.useMutation();
+
+  async function copyPartnerLink(source: string, renew: boolean) {
+    if (renew && !confirm(`換新 ${source} 嘅數據頁連結？舊連結會即刻用唔到。`)) return;
+    try {
+      const { path } = await linkMutation.mutateAsync({ source, renew });
+      const url = `${window.location.origin}${path}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        toast.success(renew ? "已換新並複製連結" : "已複製數據頁連結");
+      } catch {
+        prompt("複製呢條連結：", url);
+      }
+    } catch {
+      toast.error("攞唔到連結，請再試");
+    }
+  }
+
   return (
     <Card className="mb-6 shadow-sm">
       <CardContent className="pt-4 pb-4">
         <h2 className="font-semibold text-foreground">推廣連結</h2>
         <p className="text-xs text-muted-foreground mt-0.5 mb-3">
           連結格式：https://simuncle.com/?ref=名稱（例如 ?ref=milk）。客人經連結入嚟後 30 日內落單都計。
+          「複製連結」係俾推廣嘅人睇自己數字嘅私人頁（唔使登入、睇唔到客人資料）；洩漏咗就撳「換新」。
         </p>
         {statsQuery.isLoading ? (
           <p className="text-sm text-muted-foreground">載入中…</p>
@@ -26,7 +46,8 @@ export function SourceStatsCard() {
                   <th className="py-2 pr-4 font-medium text-right">瀏覽（總共）</th>
                   <th className="py-2 pr-4 font-medium text-right">已付款訂單</th>
                   <th className="py-2 pr-4 font-medium text-right">營業額</th>
-                  <th className="py-2 font-medium">最近訂單</th>
+                  <th className="py-2 pr-4 font-medium">最近訂單</th>
+                  <th className="py-2 font-medium">對方數據頁</th>
                 </tr>
               </thead>
               <tbody>
@@ -37,8 +58,16 @@ export function SourceStatsCard() {
                     <td className="py-2 pr-4 text-right">{r.visits}</td>
                     <td className="py-2 pr-4 text-right">{r.paidOrders}</td>
                     <td className="py-2 pr-4 text-right">HK${r.revenueHkd.toLocaleString()}</td>
-                    <td className="py-2 text-muted-foreground">
+                    <td className="py-2 pr-4 text-muted-foreground">
                       {r.lastOrderAt ? new Date(r.lastOrderAt).toLocaleDateString("zh-HK") : "—"}
+                    </td>
+                    <td className="py-2 whitespace-nowrap">
+                      <button className="text-primary hover:underline mr-3" onClick={() => copyPartnerLink(r.source, false)}>
+                        複製連結
+                      </button>
+                      <button className="text-muted-foreground hover:underline" onClick={() => copyPartnerLink(r.source, true)}>
+                        換新
+                      </button>
                     </td>
                   </tr>
                 ))}

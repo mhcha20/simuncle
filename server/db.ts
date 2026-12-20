@@ -1043,11 +1043,13 @@ export interface SourceStat {
   visits30d: number;
   paidOrders: number;
   revenueHkd: number;
+  paidOrders30d: number;
+  revenueHkd30d: number;
   lastOrderAt: Date | null;
 }
 
 /** Visits and paid orders per promo link, busiest first. */
-export async function getSourceStats(since30d: string): Promise<SourceStat[]> {
+export async function getSourceStats(since30d: string, onlySource?: string): Promise<SourceStat[]> {
   const db = await getDb();
   if (!db) return [];
   const visitRows = await db
@@ -1057,22 +1059,31 @@ export async function getSourceStats(since30d: string): Promise<SourceStat[]> {
       visits30d: sql<number>`SUM(CASE WHEN ${sourceVisits.day} >= ${since30d} THEN ${sourceVisits.visits} ELSE 0 END)`,
     })
     .from(sourceVisits)
+    .where(onlySource ? eq(sourceVisits.source, onlySource) : undefined)
     .groupBy(sourceVisits.source);
+  const since30dAt = new Date(`${since30d}T00:00:00+08:00`);
   const orderRows = await db
     .select({
       source: orders.source,
       paidOrders: sql<number>`COUNT(*)`,
       revenueHkd: sql<number>`SUM(${orders.totalAmount})`,
+      paidOrders30d: sql<number>`SUM(CASE WHEN ${orders.createdAt} >= ${since30dAt} THEN 1 ELSE 0 END)`,
+      revenueHkd30d: sql<number>`SUM(CASE WHEN ${orders.createdAt} >= ${since30dAt} THEN ${orders.totalAmount} ELSE 0 END)`,
       lastOrderAt: sql<Date | null>`MAX(${orders.createdAt})`,
     })
     .from(orders)
-    .where(and(isNotNull(orders.source), inArray(orders.status, ["paid", "processing", "completed"])))
+    .where(
+      and(
+        onlySource ? eq(orders.source, onlySource) : isNotNull(orders.source),
+        inArray(orders.status, ["paid", "processing", "completed"]),
+      ),
+    )
     .groupBy(orders.source);
   const stats = new Map<string, SourceStat>();
   const get = (source: string) => {
     let s = stats.get(source);
     if (!s) {
-      s = { source, visits: 0, visits30d: 0, paidOrders: 0, revenueHkd: 0, lastOrderAt: null };
+      s = { source, visits: 0, visits30d: 0, paidOrders: 0, revenueHkd: 0, paidOrders30d: 0, revenueHkd30d: 0, lastOrderAt: null };
       stats.set(source, s);
     }
     return s;
@@ -1087,6 +1098,8 @@ export async function getSourceStats(since30d: string): Promise<SourceStat[]> {
     const s = get(r.source);
     s.paidOrders = Number(r.paidOrders ?? 0);
     s.revenueHkd = Math.round(Number(r.revenueHkd ?? 0));
+    s.paidOrders30d = Number(r.paidOrders30d ?? 0);
+    s.revenueHkd30d = Math.round(Number(r.revenueHkd30d ?? 0));
     s.lastOrderAt = r.lastOrderAt ? new Date(r.lastOrderAt) : null;
   }
   return [...stats.values()].sort((a, b) => b.paidOrders - a.paidOrders || b.visits - a.visits);

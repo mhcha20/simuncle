@@ -26,6 +26,7 @@ const AdminProducts = lazy(() => import("./pages/AdminProducts"));
 const AdminAnnouncements = lazy(() => import("./pages/AdminAnnouncements"));
 const HowToInstall = lazy(() => import("./pages/HowToInstall"));
 const TrackOrder = lazy(() => import("./pages/TrackOrder"));
+const PartnerStats = lazy(() => import("./pages/PartnerStats"));
 const Blog = lazy(() => import("./pages/Blog"));
 const AdminOrders = lazy(() => import("./pages/AdminOrders"));
 const AdminArticles = lazy(() => import("./pages/AdminArticles"));
@@ -71,6 +72,7 @@ function Router() {
         <Route path="/admin/announcements" component={AdminAnnouncements} />
         <Route path="/how-to-install" component={HowToInstall} />
         <Route path="/track-order" component={TrackOrder} />
+        <Route path="/partner/:source" component={PartnerStats} />
         <Route path="/admin/orders" component={AdminOrders} />
         <Route path="/admin/articles" component={AdminArticles} />
         <Route path="/admin/seo" component={AdminSEO} />

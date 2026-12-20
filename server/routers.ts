@@ -6,6 +6,8 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { hongKongDay, normalizeSource } from "@shared/source";
+import { partnerKey, partnerKeyMatches, partnerVersionSetting } from "./partnerKey";
+import { ENV } from "./_core/env";
 import {
   addCartItem,
   adminListProducts,
@@ -2377,6 +2379,42 @@ const analyticsRouter = router({
   sourceStats: adminProcedure.query(async () => {
     return getSourceStats(hongKongDay(new Date(Date.now() - 29 * 86400_000)));
   }),
+
+  /** Admin: the private stats-page link to send a promo partner. */
+  partnerLink: adminProcedure
+    .input(z.object({ source: z.string().max(64), renew: z.boolean().default(false) }))
+    .mutation(async ({ input }) => {
+      const source = normalizeSource(input.source);
+      if (!source) throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid source" });
+      if (!ENV.cookieSecret) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "JWT_SECRET not set" });
+      let version = Number((await getSetting(partnerVersionSetting(source))) ?? "1") || 1;
+      if (input.renew) {
+        version += 1;
+        await setSetting(partnerVersionSetting(source), String(version));
+      }
+      return { path: `/partner/${source}?key=${partnerKey(ENV.cookieSecret, source, version)}` };
+    }),
+
+  /** A promo partner's own numbers, for /partner/<source>?key=... (no customer details). */
+  partnerStats: publicProcedure
+    .input(z.object({ source: z.string().max(64), key: z.string().max(64) }))
+    .query(async ({ input }) => {
+      const source = normalizeSource(input.source);
+      const version = source ? Number((await getSetting(partnerVersionSetting(source))) ?? "1") || 1 : 0;
+      if (!source || !partnerKeyMatches(ENV.cookieSecret, source, version, input.key)) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Invalid link" });
+      }
+      const [stat] = await getSourceStats(hongKongDay(new Date(Date.now() - 29 * 86400_000)), source);
+      return {
+        source,
+        visits: stat?.visits ?? 0,
+        visits30d: stat?.visits30d ?? 0,
+        paidOrders: stat?.paidOrders ?? 0,
+        paidOrders30d: stat?.paidOrders30d ?? 0,
+        revenueHkd: stat?.revenueHkd ?? 0,
+        revenueHkd30d: stat?.revenueHkd30d ?? 0,
+      };
+    }),
 
   topSearches: adminProcedure
     .input(z.object({ limit: z.number().int().min(1).max(100).default(20) }))
