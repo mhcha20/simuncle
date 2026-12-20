@@ -262,13 +262,15 @@ export async function getProducts(params: {
   singleCountry?: boolean;
   minDays?: number;
   maxDays?: number;
+  tripMinDays?: number;
+  tripMaxDays?: number;
   limit?: number;
   offset?: number;
   sortBy?: string;
 }) {
   const db = await getDb();
   if (!db) return { products: [], total: 0 };
-  const { search, region, country, countries, minData, maxData, dailyOnly, topUpOnly, singleCountry, minDays, maxDays, limit = 20, offset = 0, sortBy = "price_asc" } = params;
+  const { search, region, country, countries, minData, maxData, dailyOnly, topUpOnly, singleCountry, minDays, maxDays, tripMinDays, tripMaxDays, limit = 20, offset = 0, sortBy = "price_asc" } = params;
 
   const conditions = [];
   // Always filter out disabled products for public queries
@@ -345,9 +347,15 @@ export async function getProducts(params: {
       case "price_desc": return sql`${productsCache.price} DESC`;
       case "validity": return sql`${productsCache.validityDays} DESC`;
       case "data": return sql`${productsCache.dataAmount} DESC`;
-      // Usual trip lengths first (5–10 days, then 3–15), cheapest first within each,
-      // so a destination page does not open on a wall of 1-day plans.
-      case "recommended": return sql`CASE WHEN ${productsCache.validityDays} BETWEEN 5 AND 10 THEN 0 WHEN ${productsCache.validityDays} BETWEEN 3 AND 15 THEN 1 ELSE 2 END, ${productsCache.price} ASC`;
+      // Usual trip length for the place first (shared/tripLength.ts), then slightly longer,
+      // then shorter, then much longer; cheapest first within each group. So a page does
+      // not open on a wall of 1-day plans.
+      case "recommended": {
+        const lo = Math.max(1, Math.min(tripMinDays ?? 5, 365));
+        const hi = Math.max(lo, Math.min(tripMaxDays ?? 10, 365));
+        const v = productsCache.validityDays;
+        return sql`CASE WHEN ${v} BETWEEN ${lo} AND ${hi} THEN 0 WHEN ${v} > ${hi} AND ${v} <= ${hi * 2} THEN 1 WHEN ${v} < ${lo} THEN 2 ELSE 3 END, ${productsCache.price} ASC`;
+      }
       default: return sql`${productsCache.price} ASC`;
     }
   })();

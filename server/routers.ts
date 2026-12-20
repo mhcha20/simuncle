@@ -210,6 +210,9 @@ const productsRouter = router({
         limit: z.number().min(1).max(100).default(24),
         offset: z.number().min(0).default(0),
         sortBy: z.enum(["recommended", "price_asc", "price_desc", "validity", "data"]).default("price_asc"),
+        // "recommended" sort: the usual trip length for the place (shared/tripLength.ts)
+        tripMinDays: z.number().int().min(1).max(365).optional(),
+        tripMaxDays: z.number().int().min(1).max(365).optional(),
       })
     )
     .query(async ({ input }) => {

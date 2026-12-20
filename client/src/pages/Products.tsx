@@ -1,3 +1,4 @@
+import { typicalTripDays } from "@shared/tripLength";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { BIG_DATA_MIN_GB, BIG_DATA_SUBTITLE, BIG_DATA_TITLE, pickBigDataPlans } from "@/lib/bigDataPlans";
 import { dataFromName, shortPlanName, unlimitedDailyFromName } from "@/lib/planName";
@@ -256,9 +257,11 @@ export default function Products() {
   const [dataSize, setDataSize] = useState("all");
   const [duration, setDuration] = useState("all");
   const [topUpOnly, setTopUpOnly] = useState(params.get("topup") === "1");
-  const [sortBy, setSortBy] = useState<"price_asc" | "price_desc" | "validity" | "data">(() => {
+  // Opens on "recommended": plans of the usual trip length for the chosen place first
+  // (shared/tripLength.ts), instead of 1-day plans.
+  const [sortBy, setSortBy] = useState<"recommended" | "price_asc" | "price_desc" | "validity" | "data">(() => {
     const s = params.get("sort");
-    return s === "data" || s === "price_desc" || s === "validity" ? s : "price_asc";
+    return s === "data" || s === "price_desc" || s === "validity" || s === "price_asc" ? s : "recommended";
   });
   // Phones: filters stay folded behind one button so the plans are visible straight away
   const [showFilters, setShowFilters] = useState(false);
@@ -326,6 +329,12 @@ export default function Products() {
     limit: LIMIT,
     offset: page * LIMIT,
     sortBy,
+    ...(sortBy === "recommended"
+      ? (() => {
+          const trip = typicalTripDays({ countries, region: region === "all" ? undefined : region });
+          return { tripMinDays: trip.min, tripMaxDays: trip.max };
+        })()
+      : {}),
   }), [searchEn, region, countries, dataSizeFilter, durationFilter, topUpOnly, sortBy, page]);
 
   const productsQuery = trpc.products.list.useQuery(queryInput, {
@@ -803,6 +812,7 @@ export default function Products() {
                 <SelectValue placeholder={t.products.sortBy} />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="recommended">{language === "en" ? "Recommended (usual trip length)" : language === "zh-CN" ? "推荐（常见行程）" : language === "ja" ? "おすすめ（よくある日数）" : language === "ko" ? "추천 (일반 여행 기간)" : language === "th" ? "แนะนำ (ทริปทั่วไป)" : "推薦（常見行程）"}</SelectItem>
                 <SelectItem value="price_asc">{t.products.sortPrice}</SelectItem>
                 <SelectItem value="price_desc">{t.products.sortPriceDesc}</SelectItem>
                 <SelectItem value="validity">{t.products.sortDuration}</SelectItem>

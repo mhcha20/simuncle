@@ -1,3 +1,4 @@
+import { tripDaysForDestination } from "@shared/tripLength";
 import { useParams, Link } from "wouter";
 import { dataFromName, shortPlanName, unlimitedDailyFromName } from "@/lib/planName";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -209,6 +210,13 @@ export default function DestinationPage() {
     limit: 50,
     offset: 0,
     sortBy,
+    // "recommended": the usual trip length here (e.g. Japan 3–7 days, UK 7–15) first
+    ...(sortBy === "recommended" && config
+      ? (() => {
+          const trip = tripDaysForDestination(config);
+          return { tripMinDays: trip.min, tripMaxDays: trip.max };
+        })()
+      : {}),
   }), [config, durationFilter, dataSizeFilter, sortBy]);
 
   // Fetch settings for markup
