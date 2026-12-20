@@ -554,9 +554,9 @@ export default function Products() {
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">{t.products.title}</h1>
           <p className="hidden sm:block text-muted-foreground mb-5">{t.products.subtitle}</p>
           {/* Quick country search */}
-          <div ref={qContainerRef} className="relative max-w-sm">
-            <div className="flex items-center bg-white rounded-xl border border-border h-11 px-3 gap-2 focus-within:ring-2 focus-within:ring-primary/40 shadow-sm transition-all">
-              <Search className="w-4 h-4 text-muted-foreground shrink-0" />
+          <div ref={qContainerRef} className="relative max-w-md">
+            <div className="flex items-center bg-white rounded-xl border-2 border-border h-14 px-4 gap-3 focus-within:ring-2 focus-within:ring-primary/40 shadow-sm transition-all">
+              <Search className="w-5 h-5 text-muted-foreground shrink-0" />
               <input
                 ref={qInputRef}
                 type="text"
@@ -565,11 +565,11 @@ export default function Products() {
                 onFocus={() => setQOpen(true)}
                 onKeyDown={(e) => { if (e.key === "Enter" && qFiltered.length > 0) qHandleSelect(qFiltered[0].code); }}
                 placeholder={qPlaceholder}
-                className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+                className="flex-1 min-w-0 bg-transparent text-lg text-foreground placeholder:text-muted-foreground outline-none"
               />
               {qSearch && (
                 <button onClick={() => { setQSearch(""); setQOpen(false); qInputRef.current?.focus(); }} className="text-muted-foreground hover:text-foreground">
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               )}
             </div>
@@ -598,7 +598,7 @@ export default function Products() {
                   return (
                     <button key={code} onMouseDown={() => qHandleSelect(code)} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-primary/5 transition-colors text-left">
                       <span>{getFlagEmoji(code)}</span>
-                      <span className="text-sm font-medium text-foreground">{label || code}</span>
+                      <span className="text-base font-medium text-foreground">{label || code}</span>
                       <span className="text-xs text-muted-foreground ml-auto">{code}</span>
                     </button>
                   );
@@ -610,7 +610,7 @@ export default function Products() {
                 {qFiltered.length > 0 ? qFiltered.map((c) => (
                   <button key={c.code} onMouseDown={() => qHandleSelect(c.code)} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-primary/5 transition-colors text-left">
                     <span>{getFlagEmoji(c.code)}</span>
-                    <span className="text-sm font-medium text-foreground">{qGetLabel(c)}</span>
+                    <span className="text-base font-medium text-foreground">{qGetLabel(c)}</span>
                     <span className="text-xs text-muted-foreground ml-auto">{c.code}</span>
                   </button>
                 )) : (
@@ -622,7 +622,7 @@ export default function Products() {
             )}
           </div>
           {/* Popular quick links */}
-          <div className="flex flex-wrap gap-2 mt-3">
+          <div className="flex flex-wrap gap-2 mt-4">
             {POPULAR_QUICK.map((p) => {
               const info = countryNameMap[p.code];
               const label = language === "zh-TW" ? info?.zhTW
@@ -636,13 +636,13 @@ export default function Products() {
                 <button
                   key={p.code}
                   onClick={() => isActive ? setCountries([]) : qHandleSelect(p.code)}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border transition-all ${
+                  className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-base font-semibold border-2 transition-all ${
                     isActive
                       ? "bg-primary text-white border-primary"
                       : "bg-white/70 text-foreground border-border hover:border-primary/40 hover:bg-white"
                   }`}
                 >
-                  <span>{p.flag}</span>
+                  <span className="text-xl leading-none">{p.flag}</span>
                   <span>{label}</span>
                 </button>
               );
