@@ -17,7 +17,9 @@ export function WhatsAppButton() {
   const settingsQuery = trpc.settings.getAll.useQuery(undefined, { staleTime: 5 * 60 * 1000 });
   const whatsappNumber = settingsQuery.data?.["whatsapp_number"] || "98885159";
   const cleaned = whatsappNumber.replace(/\D/g, "");
-  const waUrl = `https://wa.me/852${cleaned}`;
+  // A bare 8-digit number is a Hong Kong one; anything longer already has its country code
+  // (the admin setting is "+85298885159", which used to become 852852… and fail).
+  const waUrl = `https://wa.me/${cleaned.length === 8 ? `852${cleaned}` : cleaned}`;
 
   const { language } = useLanguage();
 
