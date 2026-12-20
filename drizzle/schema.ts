@@ -6,6 +6,7 @@ import {
   json,
   mysqlEnum,
   mysqlTable,
+  primaryKey,
   text,
   timestamp,
   varchar,
@@ -79,6 +80,7 @@ export const orders = mysqlTable("orders", {
   paymentReminderCount: int("paymentReminderCount").default(0), // how many reminders sent (max 4)
   preferredLang: varchar("preferredLang", { length: 8 }).default("zh-TW").notNull(), // user's language at time of order
   errorMessage: varchar("errorMessage", { length: 512 }), // failure reason if order processing failed
+  source: varchar("source", { length: 32 }), // promo link the buyer came from (?ref=milk → "milk")
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
@@ -202,6 +204,17 @@ export const searchAnalytics = mysqlTable("search_analytics", {
 });
 export type SearchAnalytic = typeof searchAnalytics.$inferSelect;
 export type InsertSearchAnalytic = typeof searchAnalytics.$inferInsert;
+
+// Visits per promo link (?ref=xxx) per Hong Kong day
+export const sourceVisits = mysqlTable(
+  "source_visits",
+  {
+    source: varchar("source", { length: 32 }).notNull(),
+    day: varchar("day", { length: 10 }).notNull(), // YYYY-MM-DD, Hong Kong time
+    visits: int("visits").default(0).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.source, t.day] })],
+);
 
 // Top-up orders table (加值訂單)
 export const topupOrders = mysqlTable("topup_orders", {

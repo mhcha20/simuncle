@@ -194,6 +194,7 @@ export interface CreateCheckoutInput {
   cancelUrl: string;
   supplier?: "vizlync" | "tgt"; // which supplier this product comes from
   referralCodeId?: number; // referral code id for commission tracking
+  source?: string | null; // promo link (?ref=xxx), already normalized
 }
 
 export async function createCheckoutSession(input: CreateCheckoutInput): Promise<{ sessionId: string; url: string }> {
@@ -222,6 +223,7 @@ export async function createCheckoutSession(input: CreateCheckoutInput): Promise
     startDate: input.startDate,
     preferredLang: input.preferredLang ?? "zh-TW",
     supplier,
+    source: input.source ?? null,
   });
 
   // Map app language to Stripe locale
@@ -266,6 +268,7 @@ export async function createCheckoutSession(input: CreateCheckoutInput): Promise
       supplier, // track which supplier for post-payment fulfillment
       referral_code_id: input.referralCodeId?.toString() ?? "",
       start_date: input.startDate ?? "", // for ACTIVATE_ON_ORDER TGT products
+      source: input.source ?? "", // promo link the buyer came from
     },
     success_url: appendQuery(input.successUrl, "session_id={CHECKOUT_SESSION_ID}&success=true"),
     cancel_url: appendQuery(input.cancelUrl, "cancelled=true"),

@@ -17,6 +17,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 import { useState, useEffect, useRef } from "react";
 import { trackCancelCheckout } from "@/lib/gtm";
+import { getSource } from "@/lib/source";
 
 export default function Cart() {
   const { t, language } = useLanguage();
@@ -97,6 +98,7 @@ export default function Cart() {
     checkoutMutation.mutate({
       successUrl: `${window.location.origin}/checkout/result`,
       cancelUrl: `${window.location.origin}/cart`,
+      source: getSource(),
       locale: language,
       referralCode: REFERRAL_PROGRAM_ON && referralValidation.status === "valid" ? referralCode.trim() : undefined,
     });

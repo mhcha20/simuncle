@@ -43,6 +43,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { trackViewItem, trackBeginCheckout, trackAddToCart } from "@/lib/gtm";
 import { toast } from "sonner";
 import { encodeProductSlug } from "@shared/productSlug";
+import { getSource } from "@/lib/source";
 
 export default function ProductDetail() {
   const { t, language } = useLanguage();
@@ -395,6 +396,7 @@ export default function ProductDetail() {
         locale: language,
         successUrl: `${window.location.origin}/checkout/result`,
         cancelUrl: `${window.location.origin}/products/${encodeProductSlug(product.productId)}`,
+        source: getSource(),
         referralCode: REFERRAL_PROGRAM_ON ? referralCode.trim() || undefined : undefined,
       });
     } else {
@@ -406,6 +408,7 @@ export default function ProductDetail() {
         locale: language,
         successUrl: `${window.location.origin}/checkout/result`,
         cancelUrl: `${window.location.origin}/products/${encodeProductSlug(product.productId)}`,
+        source: getSource(),
       });
     }
   };

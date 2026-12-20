@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { searchTerms } from "./searchTerms";
-import { announcements, cartItems, emailLogs, InsertUser, notifications, orders, productsCache, pushSubscriptions, searchAnalytics, siteSettings, syncHistory, users } from "../drizzle/schema";
+import { announcements, cartItems, emailLogs, InsertUser, notifications, orders, productsCache, pushSubscriptions, searchAnalytics, siteSettings, sourceVisits, syncHistory, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -210,10 +210,12 @@ export async function createOrder(data: {
   startDate?: string;
   preferredLang?: string;
   supplier?: "vizlync" | "tgt";
+  source?: string | null;
 }) {
   const db = await getDb();
   if (!db) throw new Error("DB not available");
   const result = await db.insert(orders).values({
+    source: data.source ?? null,
     userId: data.userId ?? null,
     guestEmail: data.guestEmail ?? null,
     productId: data.productId,
@@ -1023,6 +1025,71 @@ export async function recordSearchAnalytic(query: string, countryCode?: string, 
     countryCode: countryCode?.slice(0, 8),
     resultCount: resultCount ?? 0,
   });
+}
+
+/** Count one visit from a promo link (?ref=xxx) for today (Hong Kong time). */
+export async function recordSourceVisit(source: string, day: string) {
+  const db = await getDb();
+  if (!db) return;
+  await db
+    .insert(sourceVisits)
+    .values({ source, day, visits: 1 })
+    .onDuplicateKeyUpdate({ set: { visits: sql`${sourceVisits.visits} + 1` } });
+}
+
+export interface SourceStat {
+  source: string;
+  visits: number;
+  visits30d: number;
+  paidOrders: number;
+  revenueHkd: number;
+  lastOrderAt: Date | null;
+}
+
+/** Visits and paid orders per promo link, busiest first. */
+export async function getSourceStats(since30d: string): Promise<SourceStat[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const visitRows = await db
+    .select({
+      source: sourceVisits.source,
+      visits: sql<number>`SUM(${sourceVisits.visits})`,
+      visits30d: sql<number>`SUM(CASE WHEN ${sourceVisits.day} >= ${since30d} THEN ${sourceVisits.visits} ELSE 0 END)`,
+    })
+    .from(sourceVisits)
+    .groupBy(sourceVisits.source);
+  const orderRows = await db
+    .select({
+      source: orders.source,
+      paidOrders: sql<number>`COUNT(*)`,
+      revenueHkd: sql<number>`SUM(${orders.totalAmount})`,
+      lastOrderAt: sql<Date | null>`MAX(${orders.createdAt})`,
+    })
+    .from(orders)
+    .where(and(isNotNull(orders.source), inArray(orders.status, ["paid", "processing", "completed"])))
+    .groupBy(orders.source);
+  const stats = new Map<string, SourceStat>();
+  const get = (source: string) => {
+    let s = stats.get(source);
+    if (!s) {
+      s = { source, visits: 0, visits30d: 0, paidOrders: 0, revenueHkd: 0, lastOrderAt: null };
+      stats.set(source, s);
+    }
+    return s;
+  };
+  for (const r of visitRows) {
+    const s = get(r.source);
+    s.visits = Number(r.visits ?? 0);
+    s.visits30d = Number(r.visits30d ?? 0);
+  }
+  for (const r of orderRows) {
+    if (!r.source) continue;
+    const s = get(r.source);
+    s.paidOrders = Number(r.paidOrders ?? 0);
+    s.revenueHkd = Math.round(Number(r.revenueHkd ?? 0));
+    s.lastOrderAt = r.lastOrderAt ? new Date(r.lastOrderAt) : null;
+  }
+  return [...stats.values()].sort((a, b) => b.paidOrders - a.paidOrders || b.visits - a.visits);
 }
 
 export async function getTopSearches(limit = 20): Promise<{ query: string; countryCode: string | null; count: number }[]> {

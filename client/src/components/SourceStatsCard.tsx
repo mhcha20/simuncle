@@ -1,0 +1,52 @@
+import { Card, CardContent } from "@/components/ui/card";
+import { trpc } from "@/lib/trpc";
+
+/** Admin: visits and paid orders per promo link (https://simuncle.com/?ref=xxx). */
+export function SourceStatsCard() {
+  const statsQuery = trpc.analytics.sourceStats.useQuery();
+  const rows = statsQuery.data ?? [];
+  return (
+    <Card className="mb-6 shadow-sm">
+      <CardContent className="pt-4 pb-4">
+        <h2 className="font-semibold text-foreground">推廣連結</h2>
+        <p className="text-xs text-muted-foreground mt-0.5 mb-3">
+          連結格式：https://simuncle.com/?ref=名稱（例如 ?ref=milk）。客人經連結入嚟後 30 日內落單都計。
+        </p>
+        {statsQuery.isLoading ? (
+          <p className="text-sm text-muted-foreground">載入中…</p>
+        ) : rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">暫時未有人經推廣連結入嚟。</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-muted-foreground border-b">
+                  <th className="py-2 pr-4 font-medium">連結</th>
+                  <th className="py-2 pr-4 font-medium text-right">瀏覽（30 日）</th>
+                  <th className="py-2 pr-4 font-medium text-right">瀏覽（總共）</th>
+                  <th className="py-2 pr-4 font-medium text-right">已付款訂單</th>
+                  <th className="py-2 pr-4 font-medium text-right">營業額</th>
+                  <th className="py-2 font-medium">最近訂單</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.source} className="border-b last:border-0">
+                    <td className="py-2 pr-4 font-medium">?ref={r.source}</td>
+                    <td className="py-2 pr-4 text-right">{r.visits30d}</td>
+                    <td className="py-2 pr-4 text-right">{r.visits}</td>
+                    <td className="py-2 pr-4 text-right">{r.paidOrders}</td>
+                    <td className="py-2 pr-4 text-right">HK${r.revenueHkd.toLocaleString()}</td>
+                    <td className="py-2 text-muted-foreground">
+                      {r.lastOrderAt ? new Date(r.lastOrderAt).toLocaleDateString("zh-HK") : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

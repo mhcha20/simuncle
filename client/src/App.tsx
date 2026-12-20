@@ -11,6 +11,8 @@ import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { WhatsAppButton } from "./components/WhatsAppButton";
 import { useEffect, lazy, Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { trpc } from "@/lib/trpc";
+import { captureSourceFromUrl } from "@/lib/source";
 
 // Lazy-load all pages to split the bundle and reduce initial download
 const Home = lazy(() => import("./pages/Home"));
@@ -88,6 +90,17 @@ function Router() {
   );
 }
 
+/** Counts a visit when the site is opened from a promo link (?ref=milk). */
+function SourceTracker() {
+  const recordVisit = trpc.analytics.recordSourceVisit.useMutation();
+  useEffect(() => {
+    const source = captureSourceFromUrl();
+    if (source) recordVisit.mutate({ source });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
 function App() {
   // React 載入後立即隱藏 HTML splash（index.html 裡的純 HTML 版本）
   useEffect(() => {
@@ -105,6 +118,7 @@ function App() {
           <CurrencyProvider>
           <TooltipProvider>
             <Toaster />
+            <SourceTracker />
             <div className="min-h-screen flex flex-col">
               <AnnouncementBanner />
               <Navbar />

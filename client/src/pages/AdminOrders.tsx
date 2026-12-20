@@ -15,6 +15,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { formatDateTime, formatDate } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { QRCodeSVG } from "qrcode.react";
+import { SourceStatsCard } from "@/components/SourceStatsCard";
 
 // ---- Admin Usage Panel (shown inside the usage dialog) ----
 function AdminUsagePanel({ orderId }: { orderId: number }) {
@@ -593,6 +594,8 @@ export default function AdminOrders() {
             </p>
           </div>
         </div>
+
+        <SourceStatsCard />
 
         {/* Tab Switcher */}
         <div className="flex gap-1 bg-muted/50 rounded-xl p-1 w-fit mb-6">

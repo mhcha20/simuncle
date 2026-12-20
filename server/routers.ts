@@ -5,6 +5,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { hongKongDay, normalizeSource } from "@shared/source";
 import {
   addCartItem,
   adminListProducts,
@@ -41,6 +42,8 @@ import {
   getAllPushSubscriptions,
   getPushSubscriptionByUser,
   adminListOrders,
+  getSourceStats,
+  recordSourceVisit,
   adminGetOrderById,
   adminDeleteOrder,
   getCustomerEmailByUserId,
@@ -1024,6 +1027,7 @@ const ordersRouter = router({
         preferredLang: input.locale ?? order.preferredLang ?? "zh-TW",
         successUrl: input.successUrl,
         cancelUrl: input.cancelUrl,
+        source: order.source ?? null,
       });
       return result;
     }),
@@ -1251,6 +1255,7 @@ const checkoutRouter = router({
         successUrl: z.string(),
         cancelUrl: z.string(),
         referralCode: z.string().optional(), // optional referral code for 10% discount
+        source: z.string().max(64).optional(), // promo link (?ref=xxx)
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -1325,6 +1330,7 @@ const checkoutRouter = router({
         successUrl: input.successUrl,
         cancelUrl: input.cancelUrl,
         referralCodeId: referralCodeId ?? undefined,
+        source: normalizeSource(input.source),
       });
       return result;
     }),
@@ -1337,6 +1343,7 @@ const checkoutRouter = router({
         cancelUrl: z.string(),
         locale: z.string().optional(), // app language: 'en', 'zh-TW', 'zh-CN', 'ja', 'ko', 'th'
         referralCode: z.string().optional(), // optional referral code for 10% discount
+        source: z.string().max(64).optional(), // promo link (?ref=xxx)
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -1395,6 +1402,7 @@ const checkoutRouter = router({
         successUrl: input.successUrl,
         cancelUrl: input.cancelUrl,
         referralCodeId: referralCodeId ?? undefined,
+        source: normalizeSource(input.source),
       });
       return result;
     }),
@@ -1409,6 +1417,7 @@ const checkoutRouter = router({
         locale: z.string().optional(), // app language: 'en', 'zh-TW', 'zh-CN'
         successUrl: z.string(),
         cancelUrl: z.string(),
+        source: z.string().max(64).optional(), // promo link (?ref=xxx)
       })
     )
     .mutation(async ({ input }) => {
@@ -1465,6 +1474,7 @@ const checkoutRouter = router({
         preferredLang: input.locale ?? "zh-TW",
         successUrl: input.successUrl,
         cancelUrl: input.cancelUrl,
+        source: normalizeSource(input.source),
       });
       return result;
     }),
@@ -2355,6 +2365,18 @@ const analyticsRouter = router({
       await recordSearchAnalytic(input.query, input.countryCode, input.resultCount);
       return { success: true };
     }),
+
+  recordSourceVisit: publicProcedure
+    .input(z.object({ source: z.string().max(64) }))
+    .mutation(async ({ input }) => {
+      const source = normalizeSource(input.source);
+      if (source) await recordSourceVisit(source, hongKongDay());
+      return { success: true };
+    }),
+
+  sourceStats: adminProcedure.query(async () => {
+    return getSourceStats(hongKongDay(new Date(Date.now() - 29 * 86400_000)));
+  }),
 
   topSearches: adminProcedure
     .input(z.object({ limit: z.number().int().min(1).max(100).default(20) }))
